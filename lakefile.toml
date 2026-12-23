@@ -1,0 +1,47 @@
+name = "Nagamochi1992"
+version = "0.1.0"
+keywords = ["math", "network-science"]
+description = "A Lean 4 formalization of Nagamochi, Ibaraki 1992, Computing Edge-Connectivity in Multigraphs and Capacitated Graphs"
+defaultTargets = ["Nagamochi1992", "Palomar"]
+
+[leanOptions]
+pp.unicode.fun = true
+autoImplicit = false
+maxSynthPendingDepth = 3
+
+# The root of the collection: the shared library of network science.
+[[require]]
+name = "NetworkScience"
+git = "https://github.com/formal-network-science/lean4-netsci"
+rev = "ac8322235ac11cc6cc045a5c32536273ccbc33b8"
+
+# The hub of this paper: Graph theory.
+[[require]]
+name = "NetSciGraphTheory"
+git = "https://github.com/formal-network-science/lean4-netsci-graph-theory"
+rev = "9398f76f922dfb7d16849725dc5824c87f5badb1"
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.37.0-rc1"
+
+# Every module of the project is in Nagamochi1992/, but its Challenge and its Solution, which are in
+# palomar/ (lean4-netsci, docs/CONVENTIONS.md, Sections 2 and 3). Lake fails on a glob whose
+# directory, or a root whose file, does not exist.
+
+# The paper's library, in the namespace Nagamochi1992: general mathematics in Nagamochi1992/Basic/, the
+# results the paper cites in Nagamochi1992/External/, the definitions of the Challenge in
+# Nagamochi1992/Defs.lean, and the paper's sections.
+[[lean_lib]]
+name = "Nagamochi1992"
+globs = ["Nagamochi1992.+"]
+
+# The paper's Challenge and Solution, the modules Nagamochi1992.Challenge and Nagamochi1992.Solution of
+# the source directory palomar/ (Comparator: palomar/Nagamochi1992/comparator.json). Declared last:
+# Lake gives a module to the last library whose patterns match it, and the glob above matches
+# these names when the paper's name is the root.
+[[lean_lib]]
+name = "Palomar"
+srcDir = "palomar"
+roots = ["Nagamochi1992.Challenge", "Nagamochi1992.Solution"]
