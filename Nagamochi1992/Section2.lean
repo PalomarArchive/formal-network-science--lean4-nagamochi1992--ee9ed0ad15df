@@ -1,6 +1,6 @@
 module
 
-public import Nagamochi1992.Defs
+public import Nagamochi1992.Cuts
 
 /-! # Section 2: cuts, degrees and edge-connectivity -/
 
