@@ -4,6 +4,8 @@ public import Mathlib.Algebra.BigOperators.Finprod
 public import Mathlib.Combinatorics.Graph.Connected.EdgeCut
 public import Mathlib.Combinatorics.Graph.Maps
 public import Mathlib.Combinatorics.Graph.Simple
+public import Mathlib.Data.EReal.Basic
+public import Mathlib.Data.ENat.Lattice
 public import Mathlib.Data.Nat.Log
 public import Mathlib.Algebra.Order.Archimedean.Real.Basic
 public import Mathlib.Data.Set.Card
@@ -230,6 +232,63 @@ structure IsNetworkContractionSequence (G : Graph α β) (c : β → ℝ) (H : �
     minCapacityDegree (H j) c ≤ maxFlow (H j) c u v ∧ H (j + 1) = contract (H j) u v
 
 end Sequences
+
+/-! ### The procedures TESTEC and MINCUT -/
+
+section Procedures
+
+variable {α β : Type*}
+
+open scoped Classical in
+/-- The loop of TESTEC and what follows it, started with the variables `G'`, `k` and `F`:
+`TestecLoop i G' k F k₁ F₁` when it can iterate `i` times and conclude with the values `k₁` and `F₁`
+of `k` and `F`. -/
+inductive TestecLoop : ℕ → Graph α β → ℕ∞ → Set β → ℕ∞ → Set β → Prop
+  | iteration {i : ℕ} {G' : Graph α β} {k k₁ : ℕ∞} {F F₁ : Set β} {l : List α} {E : ℕ → Set β}
+      {w u v : α} {e : β} (three_le : 3 ≤ V(G').ncard) (forest : Forest G' l E) (mem : w ∈ V(G'))
+      (degree_eq : (G'.edgeCut {w}).ncard = minDegree G') (isLink : G'.IsLink e u v)
+      (mem_forest : e ∈ E (minDegree G'))
+      (rest : TestecLoop i (contract G' u v) (min k (minDegree G'))
+        (if (minDegree G' : ℕ∞) < k then G'.edgeCut {w} else F) k₁ F₁) :
+      TestecLoop (i + 1) G' k F k₁ F₁
+  | conclusion {G' : Graph α β} {k : ℕ∞} {F : Set β} (two : V(G').ncard = 2) :
+      TestecLoop 0 G' k F (min k (minDegree G')) (if (minDegree G' : ℕ∞) < k then E(G') else F)
+
+/-- TESTEC, applied to `G`, can iterate its loop `i` times and conclude that `λ(G) = k` and that `F`
+is a minimum cut. Before the loop, `k = +∞`, and `F`, which has no value yet, is given as empty. -/
+def Testec (G : Graph α β) (i : ℕ) (k : ℕ∞) (F : Set β) : Prop := TestecLoop i G ⊤ ∅ k F
+
+open scoped Classical in
+/-- The loop of MINCUT and what follows it, started with the variables `N' = (G', c)`, `k` and `F`,
+as in `TestecLoop`. -/
+inductive MincutLoop (c : β → ℝ) :
+    ℕ → Graph α β → EReal → Set β → EReal → Set β → Prop
+  | iteration {i : ℕ} {G' : Graph α β} {k k₁ : EReal} {F F₁ : Set β} {l : List α} {q : β → ℝ}
+      {w u v : α} {e : β} (three_le : 3 ≤ V(G').ncard) (capforest : Capforest G' c l q)
+      (mem : w ∈ V(G')) (degree_eq : capacity c (G'.edgeCut {w}) = minCapacityDegree G' c)
+      (isLink : G'.IsLink e u v) (le : minCapacityDegree G' c ≤ q e)
+      (rest : MincutLoop c i (contract G' u v) (min k (minCapacityDegree G' c))
+        (if (minCapacityDegree G' c : EReal) < k then G'.edgeCut {w} else F) k₁ F₁) :
+      MincutLoop c (i + 1) G' k F k₁ F₁
+  | conclusion {G' : Graph α β} {k : EReal} {F : Set β} (two : V(G').ncard = 2) :
+      MincutLoop c 0 G' k F (min k (minCapacityDegree G' c))
+        (if (minCapacityDegree G' c : EReal) < k then E(G') else F)
+
+/-- MINCUT, applied to `(G, c)`, can iterate its loop `i` times and conclude that `c(N) = k` and
+that `F` is a minimum cut of `N`. -/
+def Mincut (G : Graph α β) (c : β → ℝ) (i : ℕ) (k : EReal) (F : Set β) : Prop :=
+  MincutLoop c i G ⊤ ∅ k F
+
+/-- The simple graph `G' = (V, E')` that replaces each nonempty set `E_uv` of parallel edges by one
+edge `e'` with the capacity `c(e') = ∑_{e ∈ E_uv} c(e)`: `e'` is named after one of the edges
+of `E_uv`, so that `E'` is a subset `R` of `E`. -/
+structure IsMerging (G : Graph α β) (c : β → ℝ) (R : Set β) (c' : β → ℝ) : Prop where
+  subset : R ⊆ E(G)
+  exists_mem : ∀ e x y, G.IsLink e x y → ∃ e' ∈ R, G.IsLink e' x y
+  unique : ∀ e ∈ R, ∀ e' ∈ R, ∀ x y, G.IsLink e x y → G.IsLink e' x y → e = e'
+  capacity_eq : ∀ e ∈ R, ∀ x y, G.IsLink e x y → c' e = capacity c {e | G.IsLink e x y}
+
+end Procedures
 
 /-! ### The machine
 

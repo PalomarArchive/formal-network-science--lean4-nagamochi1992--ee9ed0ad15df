@@ -4,6 +4,8 @@ public import Mathlib.Algebra.BigOperators.Finprod
 public import Mathlib.Combinatorics.Graph.Connected.EdgeCut
 public import Mathlib.Combinatorics.Graph.Maps
 public import Mathlib.Combinatorics.Graph.Simple
+public import Mathlib.Data.EReal.Basic
+public import Mathlib.Data.ENat.Lattice
 public import Mathlib.Data.Nat.Log
 public import Mathlib.Algebra.Order.Archimedean.Real.Basic
 public import Mathlib.Data.Set.Card
@@ -39,8 +41,15 @@ theorems below are its main results, with `sorry` proofs.
   It adds or subtracts only one from a natural number at a time, so that natural numbers remain of
   logarithmic length, and it can only copy, add and compare real numbers. `log` is `Nat.log 2`, the
   integer part of the binary logarithm, which is at least `1` for two nodes or more. Where the paper's
-  bound can be `0` for a disconnected graph, `f + 1` stands for `f`. `runs_unique` says that the
-  machine is deterministic.
+  bound is `0` for a graph without edges, `f + 1` stands for `f`. `runs_unique` says that the machine
+  is deterministic.
+* "Found by TESTEC" (Theorem 4.1) and "computed by MINCUT" (Theorem 5.1) mean that, on a connected
+  graph, what the program returns is a conclusion of these procedures, `Testec` and `Mincut`. On a
+  disconnected graph they can meet a graph whose minimum degree is `0`, in which no edge can be chosen
+  for the contraction; the program then returns `0` and a cut without edges. MINCUT is applied, as in
+  the paper, to the network whose parallel edges are merged, `IsMerging`.
+* `exists_isContractionSequence` and `exists_isNetworkContractionSequence` say that the sequences of
+  Lemmas 4.2 and 5.3 exist for a connected graph.
 -/
 
 @[expose] public section
@@ -254,6 +263,63 @@ structure IsNetworkContractionSequence (G : Graph α β) (c : β → ℝ) (H : �
 
 end Sequences
 
+/-! ### The procedures TESTEC and MINCUT -/
+
+section Procedures
+
+variable {α β : Type*}
+
+open scoped Classical in
+/-- The loop of TESTEC and what follows it, started with the variables `G'`, `k` and `F`:
+`TestecLoop i G' k F k₁ F₁` when it can iterate `i` times and conclude with the values `k₁` and `F₁`
+of `k` and `F`. -/
+inductive TestecLoop : ℕ → Graph α β → ℕ∞ → Set β → ℕ∞ → Set β → Prop
+  | iteration {i : ℕ} {G' : Graph α β} {k k₁ : ℕ∞} {F F₁ : Set β} {l : List α} {E : ℕ → Set β}
+      {w u v : α} {e : β} (three_le : 3 ≤ V(G').ncard) (forest : Forest G' l E) (mem : w ∈ V(G'))
+      (degree_eq : (G'.edgeCut {w}).ncard = minDegree G') (isLink : G'.IsLink e u v)
+      (mem_forest : e ∈ E (minDegree G'))
+      (rest : TestecLoop i (contract G' u v) (min k (minDegree G'))
+        (if (minDegree G' : ℕ∞) < k then G'.edgeCut {w} else F) k₁ F₁) :
+      TestecLoop (i + 1) G' k F k₁ F₁
+  | conclusion {G' : Graph α β} {k : ℕ∞} {F : Set β} (two : V(G').ncard = 2) :
+      TestecLoop 0 G' k F (min k (minDegree G')) (if (minDegree G' : ℕ∞) < k then E(G') else F)
+
+/-- TESTEC, applied to `G`, can iterate its loop `i` times and conclude that `λ(G) = k` and that `F`
+is a minimum cut. Before the loop, `k = +∞`, and `F`, which has no value yet, is given as empty. -/
+def Testec (G : Graph α β) (i : ℕ) (k : ℕ∞) (F : Set β) : Prop := TestecLoop i G ⊤ ∅ k F
+
+open scoped Classical in
+/-- The loop of MINCUT and what follows it, started with the variables `N' = (G', c)`, `k` and `F`,
+as in `TestecLoop`. -/
+inductive MincutLoop (c : β → ℝ) :
+    ℕ → Graph α β → EReal → Set β → EReal → Set β → Prop
+  | iteration {i : ℕ} {G' : Graph α β} {k k₁ : EReal} {F F₁ : Set β} {l : List α} {q : β → ℝ}
+      {w u v : α} {e : β} (three_le : 3 ≤ V(G').ncard) (capforest : Capforest G' c l q)
+      (mem : w ∈ V(G')) (degree_eq : capacity c (G'.edgeCut {w}) = minCapacityDegree G' c)
+      (isLink : G'.IsLink e u v) (le : minCapacityDegree G' c ≤ q e)
+      (rest : MincutLoop c i (contract G' u v) (min k (minCapacityDegree G' c))
+        (if (minCapacityDegree G' c : EReal) < k then G'.edgeCut {w} else F) k₁ F₁) :
+      MincutLoop c (i + 1) G' k F k₁ F₁
+  | conclusion {G' : Graph α β} {k : EReal} {F : Set β} (two : V(G').ncard = 2) :
+      MincutLoop c 0 G' k F (min k (minCapacityDegree G' c))
+        (if (minCapacityDegree G' c : EReal) < k then E(G') else F)
+
+/-- MINCUT, applied to `(G, c)`, can iterate its loop `i` times and conclude that `c(N) = k` and
+that `F` is a minimum cut of `N`. -/
+def Mincut (G : Graph α β) (c : β → ℝ) (i : ℕ) (k : EReal) (F : Set β) : Prop :=
+  MincutLoop c i G ⊤ ∅ k F
+
+/-- The simple graph `G' = (V, E')` that replaces each nonempty set `E_uv` of parallel edges by one
+edge `e'` with the capacity `c(e') = ∑_{e ∈ E_uv} c(e)`: `e'` is named after one of the edges
+of `E_uv`, so that `E'` is a subset `R` of `E`. -/
+structure IsMerging (G : Graph α β) (c : β → ℝ) (R : Set β) (c' : β → ℝ) : Prop where
+  subset : R ⊆ E(G)
+  exists_mem : ∀ e x y, G.IsLink e x y → ∃ e' ∈ R, G.IsLink e' x y
+  unique : ∀ e ∈ R, ∀ e' ∈ R, ∀ x y, G.IsLink e x y → G.IsLink e' x y → e = e'
+  capacity_eq : ∀ e ∈ R, ∀ x y, G.IsLink e x y → c' e = capacity c {e | G.IsLink e x y}
+
+end Procedures
+
 /-! ### The machine
 
 The running times are those of programs on a random-access machine with unit costs. Its memory has
@@ -401,18 +467,24 @@ theorem runs_unique {P : Program} {s s₁ s₂ : Memory} {t₁ t₂ : ℕ} (h₁
 
 /-! ### Multigraphs -/
 
+/-- A connected graph has a sequence of contractions as in Lemma 4.2. -/
+theorem exists_isContractionSequence {α β : Type*} {G : Graph α β} (hG : IsMultigraph G)
+    (hc : Connected G) : ∃ H, IsContractionSequence G H := by
+  sorry
+
 /-- **Lemma 4.2**. `λ(G) = min {δ(G^1), δ(G^2), …, δ(G^{|V|-1})}`. -/
 theorem lemma4_2 {α β : Type*} {G : Graph α β} (hG : IsMultigraph G) {H : ℕ → Graph α β}
     (hH : IsContractionSequence G H) :
     IsLeast ((fun j => minDegree (H j)) '' Set.Icc 1 (V(G).ncard - 1)) (edgeConnectivity G) := by
   sorry
 
-/-- **Theorem 4.1**. `λ(G)` and a minimum cut `F ⊆ E` of a multigraph `G = (V, E)` can be found in
-`O(|E||V|)` time. -/
+/-- **Theorem 4.1**. `λ(G)` and a minimum cut `F ⊆ E` of a multigraph `G = (V, E)` can be found by
+TESTEC in `O(|E||V|)` time. -/
 theorem theorem4_1 : ∃ (P : Program) (C : ℕ), ∀ G : Graph ℕ ℕ, IsMultigraph G →
     ∀ s : Memory, s.HoldsGraph G → ∃ t s', Runs P s t s' ∧
       t ≤ C * (E(G).ncard * V(G).ncard + 1) ∧ s'.nat "k" = edgeConnectivity G ∧
-        IsMinimumCut G (s'.markedEdges G) := by
+        IsMinimumCut G (s'.markedEdges G) ∧
+          (Connected G → ∃ i, Testec G i (s'.nat "k") (s'.markedEdges G)) := by
   sorry
 
 /-- **Corollary 4.1 (1)**. Given `k > 0`, checking `λ(G) ≥ k` can be computed in `O(|E| + k|V|²)`
@@ -446,6 +518,11 @@ theorem lemma5_1_2 {α β : Type*} {G : Graph α β} {c : β → ℝ} (hN : IsNe
     q e ≤ maxFlow G c u v := by
   sorry
 
+/-- A connected network has a sequence of contractions as in Lemma 5.3. -/
+theorem exists_isNetworkContractionSequence {α β : Type*} {G : Graph α β} {c : β → ℝ}
+    (hN : IsNetwork G c) (hc : Connected G) : ∃ H, IsNetworkContractionSequence G c H := by
+  sorry
+
 /-- **Lemma 5.3**. `c(N) = min {δ(N^1), δ(N^2), …, δ(N^{|V|-1})}`. -/
 theorem lemma5_3 {α β : Type*} {G : Graph α β} {c : β → ℝ} (hN : IsNetwork G c)
     {H : ℕ → Graph α β} (hH : IsNetworkContractionSequence G c H) :
@@ -453,14 +530,18 @@ theorem lemma5_3 {α β : Type*} {G : Graph α β} {c : β → ℝ} (hN : IsNetw
   sorry
 
 /-- **Theorem 5.1**. A minimum cut `F` of a network `N = (G, c)` and its value `c(N)` can be computed
-in `O(|E| + p|V| + |V|² log |V|)` time, where `p` is the number of pairs of nodes between which `G`
-has an edge. If `G` is a simple graph, the time bound becomes `O(|E||V| + |V|² log |V|)`. -/
+by MINCUT in `O(|E| + p|V| + |V|² log |V|)` time, where `p` is the number of pairs of nodes between
+which `G` has an edge. The time is also `O(|E||V| + |V|² log |V|)`: the theorem says so for a simple
+graph, where `p = |E|`, and the abstract for every network. -/
 theorem theorem5_1 : ∃ (P : Program) (C : ℕ), ∀ (G : Graph ℕ ℕ) (c : ℕ → ℝ), IsNetwork G c →
     ∀ s : Memory, s.HoldsNetwork G c → ∃ t s', Runs P s t s' ∧
       t ≤ C * (E(G).ncard + adjacentPairs G * V(G).ncard +
         V(G).ncard ^ 2 * Nat.log 2 V(G).ncard) ∧
-      (G.Simple → t ≤ C * (E(G).ncard * V(G).ncard + V(G).ncard ^ 2 * Nat.log 2 V(G).ncard)) ∧
-        s'.real "k" = minCut G c ∧ IsMinimumCapacityCut G c (s'.markedEdges G) := by
+      t ≤ C * (E(G).ncard * V(G).ncard + V(G).ncard ^ 2 * Nat.log 2 V(G).ncard) ∧
+        s'.real "k" = minCut G c ∧ IsMinimumCapacityCut G c (s'.markedEdges G) ∧
+          (Connected G → ∃ R c', IsMerging G c R c' ∧
+            ∃ i F, Mincut (G.restrict R) c' i (s'.real "k") F ∧ s'.markedEdges G =
+              {e | ∃ e' ∈ F, ∃ x y, G.IsLink e x y ∧ G.IsLink e' x y}) := by
   sorry
 
 /-- **Corollary 5.1**. The `λ(G)` of a multigraph `G = (V, E)` can be determined in

@@ -10,8 +10,8 @@ output. The input is a multigraph on the nodes `0, …, |V| - 1` with the edges 
 by the two arrays of the ends of the edges; the rest of the memory is arbitrary, so that a program
 has to initialize what it uses.
 
-Where a bound of the paper can be `0`, or less than a constant, for a disconnected graph, `f + 1`
-stands for `f`: a program takes at least one step. -/
+Where a bound of the paper is `0` for a graph without edges, `f + 1` stands for `f`: a program takes
+at least one step. -/
 
 @[expose] public section
 
@@ -73,17 +73,40 @@ theorem capforest_time : ∃ (P : Program) (C : ℕ), ∀ (G : Graph ℕ ℕ) (c
 
 /-- **Theorem 5.1** (`thm:5.1`). A minimum cut `F` of a network `N = (G, c)` and its value `c(N)` can
 be computed by MINCUT in `O(|E| + p|V| + |V|² log |V|)` time, where `p` is the number of pairs of
-nodes between which `G` has an edge. If `G` is a simple graph, the time bound becomes
-`O(|E||V| + |V|² log |V|)`. On a connected graph, what the program returns is a conclusion of MINCUT
-applied to the network whose parallel edges are merged. -/
+nodes between which `G` has an edge. The time is also `O(|E||V| + |V|² log |V|)`: the theorem says so
+for a simple graph, where `p = |E|`, and the abstract for every network, since `p ≤ |E|`. On a
+connected graph, what the program returns is a conclusion of MINCUT applied to the network whose
+parallel edges are merged. -/
 theorem theorem5_1 : ∃ (P : Program) (C : ℕ), ∀ (G : Graph ℕ ℕ) (c : ℕ → ℝ), IsNetwork G c →
     ∀ s : Memory, s.HoldsNetwork G c → ∃ t s', Runs P s t s' ∧
       t ≤ C * (E(G).ncard + adjacentPairs G * V(G).ncard +
         V(G).ncard ^ 2 * Nat.log 2 V(G).ncard) ∧
-      (G.Simple → t ≤ C * (E(G).ncard * V(G).ncard + V(G).ncard ^ 2 * Nat.log 2 V(G).ncard)) ∧
+      t ≤ C * (E(G).ncard * V(G).ncard + V(G).ncard ^ 2 * Nat.log 2 V(G).ncard) ∧
         s'.real "k" = minCut G c ∧ IsMinimumCapacityCut G c (s'.markedEdges G) ∧
-          (Connected G → ∃ i F, Mincut (mergeParallel G) (mergedCapacity G c) i (s'.real "k") F ∧
-            s'.markedEdges G = {e | ∃ x y, G.IsLink e x y ∧ s(x, y) ∈ F}) := by
+          (Connected G → ∃ R c', IsMerging G c R c' ∧
+            ∃ i F, Mincut (G.restrict R) c' i (s'.real "k") F ∧ s'.markedEdges G =
+              {e | ∃ e' ∈ F, ∃ x y, G.IsLink e x y ∧ G.IsLink e' x y}) := by
+  sorry
+
+/-- **Section 5** (`sec5:merge.time`). The merging of the parallel edges of a network "requires
+`O(|E|)` time". The bound here is `O(|V| + |E|)`, which is the same for a graph without isolated
+node. The array `F` marks the edges that remain, and `w` holds their capacities. -/
+theorem merge_time : ∃ (P : Program) (C : ℕ), ∀ (G : Graph ℕ ℕ) (c : ℕ → ℝ), IsNetwork G c →
+    ∀ s : Memory, s.HoldsNetwork G c → ∃ t s', Runs P s t s' ∧
+      t ≤ C * (V(G).ncard + E(G).ncard) ∧
+        IsMerging G c (s'.markedEdges G) (s'.realArray "w") := by
+  sorry
+
+/-- **Section 5** (`sec5:integer.time`). For a network `N` with integer capacities, TESTEC applied to
+the multigraph `G(N)` finds `c(N)` in `O((∑ c(e))|V|)` time. The input is a copy `G'` of `G(N)`, whose
+edges are numbered by `ι`. -/
+theorem integer_time : ∃ (P : Program) (C : ℕ), ∀ (G : Graph ℕ ℕ) (c : ℕ → ℕ), IsMultigraph G →
+    (∀ e ∈ E(G), 0 < c e) → ∀ (G' : Graph ℕ ℕ) (ι : ℕ → ℕ × ℕ), V(G') = V(G) →
+      Set.BijOn ι E(G') E(expand G c) →
+        (∀ i ∈ E(G'), ∀ x y, G'.IsLink i x y ↔ (expand G c).IsLink (ι i) x y) →
+          ∀ s : Memory, s.HoldsGraph G' → ∃ t s', Runs P s t s' ∧
+            t ≤ C * ((∑ᶠ e ∈ E(G), c e) * V(G).ncard + 1) ∧
+              (s'.nat "k" : ℝ) = minCut G (fun e => c e) := by
   sorry
 
 /-- **Corollary 5.1** (`cor:5.1`). The `λ(G)` of a multigraph `G = (V, E)` can be determined in
