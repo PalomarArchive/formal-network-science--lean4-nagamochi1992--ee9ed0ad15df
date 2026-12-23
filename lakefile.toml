@@ -21,6 +21,12 @@ name = "NetSciGraphTheory"
 git = "https://github.com/formal-network-science/lean4-netsci-graph-theory"
 rev = "9398f76f922dfb7d16849725dc5824c87f5badb1"
 
+# The max-flow min-cut theorem over the real numbers, used in proofs only.
+[[require]]
+name = "cslib-frontier"
+git = "https://github.com/cslib-community/cslib-frontier"
+rev = "2a214a6b5c78e50ffe3a27f1f8cf0b8bada34a16"
+
 [[require]]
 name = "mathlib"
 scope = "leanprover-community"
