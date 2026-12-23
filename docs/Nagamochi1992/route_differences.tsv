@@ -1,0 +1,13 @@
+# label	difference	reason
+# The differences between the routes of the paper's proofs (paper_routes.tsv) and of the formal ones
+# that scripts/route_check.py reports, each with its reason. "*" stands for every result.
+#
+*	+eq:2.1	(2.1) characterizes the `k`-edge-connected graphs by the sets `E(X)` (p. 55). The paper uses it without a reference.
+*	+eq:2.2	(2.2) expresses `λ(G)` by the local connectivities (p. 55). The paper uses it without a reference.
+*	+sec2:minimum-cut	That a cut `F` is minimum exactly when `|F| = λ(G)` is the definition on p. 55.
+*	+sec1:pairs	That at most `|E|` pairs of nodes are adjacent, `p ≤ |E|`, is remarked in Section 1 and used without a reference.
+eq:4.6	-lem:3.3.2	Lemma 3.3 (2) gives the edge to contract. In (4.6) this edge is given, by the definition of the graphs `G^j`; the lemma is used where the edge has to be found, in the existence of the sequence and in the program for TESTEC.
+sec5:mincut	-lem:5.1.1	Lemma 5.1 (1) gives the edge to contract, as Lemma 3.3 (2) does for TESTEC. The correctness is about an execution of MINCUT, where this edge is given; the lemma is used in the existence of the sequence and in the program for MINCUT.
+thm:4.1	-thm:4.1.iterations	The argument is the same, that `|V'|` decreases by one in each iteration. The proof bounds the time of the loop of the program with it, and `Testec.iterations` states it for the procedure of the paper.
+lem:5.1.2	+sec5:integer	The proof applies Lemma 3.3 (3) to `G(N)`, for which it needs that `G(N)` is a multigraph: this is part of the statement on p. 60.
+lem:5.3	+sec5:max-flow-min-cut	The edges are chosen by a bound on `f(u, v; N)`, and Lemma 5.2 (2) is about `c(u, v; N)`: the paper identifies the two on p. 60.

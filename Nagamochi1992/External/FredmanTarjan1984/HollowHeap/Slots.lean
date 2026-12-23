@@ -168,7 +168,7 @@ theorem link (h : Work B high pend item sib kid rank slot key L T ch P Z H)
     · exact ⟨(hT _).2 (.inr (.inr hμ)), hμP, hne, hrank⟩
     · exact ⟨(hT _).2 (.inl rfl), hνP, hne.symm, hrank.symm⟩
   refine ⟨⟨h.trees.link hw.2.2.2 hl.1 hl.2.2.1 hw.1 hl.2.2.2 hkey,
-    hrank ▸ h.slots.erase hμ hw.2.2.1 _, chain_congr h.chain fun i hi =>
+    hrank ▸ h.slots.erase hμ hw.2.2.1 _, Chain.congr h.chain fun i hi =>
       update_of_ne (ne_of_mem_of_not_mem hi hl.2.1) .., h.nodup, fun t ht ht' =>
       h.notMem t ht (Finset.mem_of_mem_erase ht'), h.card_le, ?_⟩, fun t => ?_, hw.1, hw.2.1,
     hw.2.2.1⟩

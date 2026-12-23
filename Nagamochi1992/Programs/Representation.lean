@@ -24,8 +24,8 @@ structure Current (s : Memory) (H : Graph ℕ ℕ) : Prop where
   bijOn_eid : Set.BijOn (s.natArray "eid") {j | j < s.nat "M"} E(H)
   isLink : ∀ e ∈ E(H), H.IsLink e (s.natArray "a" e) (s.natArray "b" e)
 
-/-- The lists of the edges incident to the nodes of `H`: that of `x` has the entries `adj x`, and its
-entry `h` stands for the edge `hedge[h]` from `x` to `hto[h]`. -/
+/-- The lists of the edges incident to the nodes of `H`: that of `x` has the entries `adj x`, and
+its entry `h` stands for the edge `hedge[h]` from `x` to `hto[h]`. -/
 structure HasLists (s : Memory) (H : Graph ℕ ℕ) (adj : ℕ → List ℕ) : Prop where
   chain : ∀ x ∈ V(H), Chain (s.natArray "hnext") (s.natArray "hhead" x) (adj x)
   nodup : ∀ x ∈ V(H), ((adj x).map (s.natArray "hedge")).Nodup
@@ -66,5 +66,13 @@ theorem Current.ncard_vertexSet (h : Current s H) : V(H).ncard = s.nat "N" := by
 theorem Current.ncard_edgeSet (h : Current s H) : E(H).ncard = s.nat "M" := by
   rw [← h.bijOn_eid.image_eq, h.bijOn_eid.injOn.ncard_image]
   exact (Set.ncard_eq_toFinset_card' _).trans (by simp)
+
+/-- The lists of incident edges depend only on the arrays that represent them. -/
+theorem HasLists.congr {adj : ℕ → List ℕ} (h : HasLists s H adj)
+    (h₁ : s'.natArray "hnext" = s.natArray "hnext") (h₂ : s'.natArray "hhead" = s.natArray "hhead")
+    (h₃ : s'.natArray "hedge" = s.natArray "hedge") (h₄ : s'.natArray "hto" = s.natArray "hto") :
+    HasLists s' H adj :=
+  ⟨by rw [h₁, h₂]; exact h.chain, by rw [h₃]; exact h.nodup, by rw [h₃, h₄]; exact h.mem_iff,
+    h.sum_length_le⟩
 
 end Nagamochi1992.Programs

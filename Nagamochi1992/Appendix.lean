@@ -30,7 +30,7 @@ theorem position_unique_of_mem_backEdges {l p s p' s' : List α} {y y' : α} {e 
   obtain ⟨p₁', p₂', rfl⟩ := List.append_of_mem hx'
   obtain ⟨-, -, -, rfl⟩ := scan_order_unique (p := p₁) (s := p₂ ++ y :: s) (p' := p₁')
     (s' := p₂' ++ y' :: s') hl (by simp [h]) (by simp) (by simp [h']) (by simp) he he'
-  obtain ⟨hp, hs⟩ := eq_and_eq_of_append_cons hl h h'
+  obtain ⟨hp, hs⟩ := hl.eq_and_eq_of_append_cons h h'
   exact ⟨hp, rfl, hs⟩
 
 /-- **Appendix** (`app:union`). `E⁻(x_2) ∪ E⁻(x_3) ∪ ⋯ ∪ E⁻(x_{|V|}) = E`. -/
@@ -46,8 +46,8 @@ theorem iUnion_backEdges (hG : IsMultigraph G) {l : List α} {q : β → ℝ} (h
     obtain ⟨s₁, s₂, rfl⟩ := List.append_of_mem hy
     exact ⟨p ++ x :: s₁, y, s₂, by simp [hl], by simp, x, by simp, hxy⟩
 
-/-- **Appendix** (`app:nonempty`). `|E⁻(x_i)| ≥ 1` for `i = 2, …, |V|`, by the connectedness
-of `G`. -/
+/-- **Appendix** (`app:nonempty`). `|E⁻(x_i)| ≥ 1` for `i = 2, …, |V|`, by the connectedness of `G`
+and (A.1): some node not yet scanned has a positive label, and `x_i` has the largest. -/
 theorem one_le_ncard_backEdges (hN : IsNetwork G c) (hc : Connected G) {l : List α} {q : β → ℝ}
     (h : Capforest G c l q) {p s : List α} {x : α} (hl : l = p ++ x :: s) (hp : p ≠ []) :
     1 ≤ (backEdges G p x).ncard := by
@@ -146,29 +146,44 @@ theorem IsNetwork.backEdges_eq_empty (hN : IsNetwork G c) {p : List α} {y : α}
   exact (backWeight_pos_iff hN.toIsMultigraph hN.capacity_pos).2 ⟨x, hx, e, he⟩
 
 /-- The induction step of Lemma A: CAPFOREST applied to `N' = (G, c')` can choose `x_i` after
-`x_{i-1}`. By (A.5), (A.1) and (A.4),
-`r'(x_j) < r(x_j) + θ(|V| - j + 1) ≤ r(x_j) + θ(|V| - i) ≤ r(x_i) + θ(|V| - i) ≤ r'(x_i)`.
-Departure from the paper: the paper supposes `G` connected, so that `E⁻(x_i) ≠ ∅` for `i ≥ 2`. If
-`E⁻(x_i) = ∅`, then `r(x_i) = 0` is the largest label, hence the labels of all the unscanned nodes
-are zero in both networks. -/
-theorem largest_of_equationA3 (hN : IsNetwork G c) {l : List α} {q : β → ℝ} (h : IsScan G c l q)
+`x_{i-1}`, if `E⁻(x_i) ≠ ∅`. By (A.5), (A.1) and (A.4),
+`r'(x_j) < r(x_j) + θ(|V| - j + 1) ≤ r(x_j) + θ(|V| - i) ≤ r(x_i) + θ(|V| - i) ≤ r'(x_i)`. -/
+theorem largest_of_equationA3 (hG : IsMultigraph G) {l : List α} {q : β → ℝ} (h : IsScan G c l q)
     {θ : ℝ} (hθ : 0 < θ) {c' : β → ℚ} (hc' : EquationA3 G c l θ c') {p s : List α} {x : α}
-    (hl : l = p ++ x :: s) {y : α} (hy : y ∈ s) :
+    (hl : l = p ++ x :: s) (hx : (backEdges G p x).Nonempty) {y : α} (hy : y ∈ s) :
     backWeight G (fun e => (c' e : ℝ)) p y ≤ backWeight G (fun e => (c' e : ℝ)) p x := by
   have hA1 := h.largest p x s hl y hy
-  rcases (backEdges G p x).eq_empty_or_nonempty with hx | hx
-  · have h0 : ∀ {z : α}, backEdges G p z = ∅ → ∀ w : β → ℝ, backWeight G w p z = 0 := fun hz w =>
-      (congrArg (fun F => ∑ᶠ e ∈ F, w e) hz).trans finsum_mem_empty
-    rw [h0 hx, h0 (hN.backEdges_eq_empty (hA1.trans_eq (h0 hx c)))]
-  · obtain ⟨s₁, s₂, rfl⟩ := List.append_of_mem hy
-    calc backWeight G (fun e => (c' e : ℝ)) p y
-        ≤ backWeight G c p y + θ * (s₂.length + 1) :=
-          (equationA_5 hN.toIsMultigraph hθ hc' hl).le
-      _ ≤ backWeight G c p y + θ * (s₁ ++ y :: s₂).length := by
-          gcongr
-          simp
-      _ ≤ backWeight G c p x + θ * (s₁ ++ y :: s₂).length := by gcongr
-      _ ≤ backWeight G (fun e => (c' e : ℝ)) p x := equationA_4 hN.toIsMultigraph hc' hl hx
+  obtain ⟨s₁, s₂, rfl⟩ := List.append_of_mem hy
+  calc backWeight G (fun e => (c' e : ℝ)) p y
+      ≤ backWeight G c p y + θ * (s₂.length + 1) := (equationA_5 hG hθ hc' hl).le
+    _ ≤ backWeight G c p y + θ * (s₁ ++ y :: s₂).length := by
+        gcongr
+        simp
+    _ ≤ backWeight G c p x + θ * (s₁ ++ y :: s₂).length := by gcongr
+    _ ≤ backWeight G (fun e => (c' e : ℝ)) p x := equationA_4 hG hc' hl hx
+
+/-- The induction of Lemma A for a connected graph `G`. For `x_1` the claim is obvious, all the
+labels being zero, and `|E⁻(x_i)| ≥ 1` for `i ≥ 2`. -/
+theorem largest_of_connected (hN : IsNetwork G c) (hconn : Connected G) {l : List α} {q : β → ℝ}
+    (h : Capforest G c l q) {θ : ℝ} (hθ : 0 < θ) {c' : β → ℚ} (hc' : EquationA3 G c l θ c')
+    {p s : List α} {x : α} (hl : l = p ++ x :: s) {y : α} (hy : y ∈ s) :
+    backWeight G (fun e => (c' e : ℝ)) p y ≤ backWeight G (fun e => (c' e : ℝ)) p x := by
+  have hG := hN.toIsMultigraph
+  rcases eq_or_ne p [] with rfl | hp
+  · rw [backWeight_nil, backWeight_nil]
+  · have hx := one_le_ncard_backEdges hN hconn h hl hp
+    exact largest_of_equationA3 hG ((capforest_iff_isScan hG c l q).1 h).1 hθ hc' hl
+      ((Set.ncard_pos (hG.finite_backEdges p x)).1 hx) hy
+
+/-- If `E⁻(x_i) = ∅`, then `r(x_i) = 0` is the largest label, hence no unscanned node has an edge to
+a scanned one, and the labels of the unscanned nodes are zero for any capacities. -/
+theorem largest_of_backEdges_eq_empty (hN : IsNetwork G c) {l : List α} {q : β → ℝ}
+    (h : IsScan G c l q) (c' : β → ℝ) {p s : List α} {x : α} (hl : l = p ++ x :: s)
+    (hx : backEdges G p x = ∅) {y : α} (hy : y ∈ s) :
+    backWeight G c' p y ≤ backWeight G c' p x := by
+  have h0 : ∀ {z : α}, backEdges G p z = ∅ → ∀ w : β → ℝ, backWeight G w p z = 0 := fun hz w =>
+    (congrArg (fun F => ∑ᶠ e ∈ F, w e) hz).trans finsum_mem_empty
+  rw [h0 hx, h0 (hN.backEdges_eq_empty ((h.largest p x s hl y hy).trans_eq (h0 hx c)))]
 
 /-- The rational capacities of (A.3) satisfy (5.4) for `θ = α/|V|`. -/
 theorem equation5_4_of_equationA3 (hG : IsMultigraph G) {l : List α} {q : β → ℝ}
@@ -198,11 +213,14 @@ theorem equation5_4_of_equationA3 (hG : IsMultigraph G) {l : List α} {q : β �
       _ ≤ a / l.length * l.length := by gcongr
       _ = a := div_mul_cancel₀ _ hl0.ne'
 
-/-- **Lemma A** (`lem:A`). For any `α > 0` there is a rational capacity vector `c'` that satisfies
-**(5.4)** (`eq:5.4`), `c(e) < c'(e) < c(e) + α`, and **(5.5)** (`eq:5.5`): CAPFOREST can scan the
-nodes of `(G, c')` in the same order as those of `(G, c)`. -/
-theorem lemmaA (hN : IsNetwork G c) {l : List α} {q : β → ℝ} (h : Capforest G c l q) {a : ℝ}
-    (ha : 0 < a) :
+/-- The common part of the proof of Lemma A: the choice of `θ` and of the capacities of (A.3), and
+the run on `N' = (G, c')` once each node of the order has the largest label `r'` when it is
+scanned. -/
+theorem exists_capacity_of_largest (hN : IsNetwork G c) {l : List α} {q : β → ℝ}
+    (h : Capforest G c l q) {a : ℝ} (ha : 0 < a)
+    (hlargest : ∀ θ : ℝ, 0 < θ → ∀ c' : β → ℚ, EquationA3 G c l θ c' →
+      ∀ p x s, l = p ++ x :: s → ∀ y ∈ s,
+        backWeight G (fun e => (c' e : ℝ)) p y ≤ backWeight G (fun e => (c' e : ℝ)) p x) :
     ∃ c' : β → ℚ, (∀ e ∈ E(G), c e < c' e ∧ (c' e : ℝ) < c e + a) ∧
       ∃ q', Capforest G (fun e => c' e) l q' := by
   have hG := hN.toIsMultigraph
@@ -213,8 +231,36 @@ theorem lemmaA (hN : IsNetwork G c) {l : List α} {q : β → ℝ} (h : Capfores
   have hθ : 0 < a / l.length := by positivity
   obtain ⟨c', hc'⟩ := exists_equationA3 hG c hq.nodup hθ
   refine ⟨c', fun e he => equation5_4_of_equationA3 hG hq ha hc' he, ?_⟩
-  obtain ⟨q', hq', hq'0, -⟩ := hq.exists_same_order hG (w' := fun e => (c' e : ℝ))
-    fun p x s hl y hy => largest_of_equationA3 hN hq hθ hc' hl hy
+  obtain ⟨q', hq', hq'0, -⟩ := hq.exists_same_order hG (hlargest _ hθ c' hc')
   exact ⟨q', (capforest_iff_isScan hG _ l q').2 ⟨hq', hq'0⟩⟩
+
+/-- **Lemma A** (`lem:A`) for a connected graph `G`, as the paper proves it: the graph is the one of
+the proof of Lemma 5.1 (2), which is supposed to be connected. For any `α > 0` there is a rational
+capacity vector `c'` that satisfies (5.4), `c(e) < c'(e) < c(e) + α`, and (5.5): CAPFOREST can scan
+the nodes of `(G, c')` in the same order as those of `(G, c)`. -/
+theorem lemmaA_of_connected (hN : IsNetwork G c) (hconn : Connected G) {l : List α} {q : β → ℝ}
+    (h : Capforest G c l q) {a : ℝ} (ha : 0 < a) :
+    ∃ c' : β → ℚ, (∀ e ∈ E(G), c e < c' e ∧ (c' e : ℝ) < c e + a) ∧
+      ∃ q', Capforest G (fun e => c' e) l q' :=
+  exists_capacity_of_largest hN h ha fun _ hθ _ hc' _ _ _ hl _ hy =>
+    largest_of_connected hN hconn h hθ hc' hl hy
+
+/-- **Lemma A** (`lem:A`). For any `α > 0` there is a rational capacity vector `c'` that satisfies
+**(5.4)** (`eq:5.4`), `c(e) < c'(e) < c(e) + α`, and **(5.5)** (`eq:5.5`): CAPFOREST can scan the
+nodes of `(G, c')` in the same order as those of `(G, c)`.
+
+The paper supposes `G` connected, so that `|E⁻(x_i)| ≥ 1` for `i ≥ 2` (`lemmaA_of_connected`). The
+statement holds without this assumption: the case `E⁻(x_i) = ∅` for some `i ≥ 2`, which only a
+disconnected graph has, goes beyond the paper. -/
+theorem lemmaA (hN : IsNetwork G c) {l : List α} {q : β → ℝ} (h : Capforest G c l q) {a : ℝ}
+    (ha : 0 < a) :
+    ∃ c' : β → ℚ, (∀ e ∈ E(G), c e < c' e ∧ (c' e : ℝ) < c e + a) ∧
+      ∃ q', Capforest G (fun e => c' e) l q' := by
+  have hG := hN.toIsMultigraph
+  have hq := ((capforest_iff_isScan hG c l q).1 h).1
+  refine exists_capacity_of_largest hN h ha fun θ hθ c' hc' p x s hl y hy => ?_
+  rcases (backEdges G p x).eq_empty_or_nonempty with hx | hx
+  · exact largest_of_backEdges_eq_empty hN hq _ hl hx hy
+  · exact largest_of_equationA3 hG hq hθ hc' hl hx hy
 
 end Nagamochi1992

@@ -1,5 +1,6 @@
 module
 
+public import Nagamochi1992.Basic.Data.List.Basic
 public import Nagamochi1992.Section3.Partition
 
 /-! # The outputs of FOREST and CAPFOREST
@@ -350,17 +351,6 @@ structure IsRunState [AddCommMonoid K] [LE K] (G : Graph α β) (w : β → K) (
     (∀ e, e ∈ es ↔ G.IsLink e x y) ∧
       ∀ es₁ e es₂, es = es₁ ++ e :: es₂ → s.q e = backWeight G w p y + (es₁.map w).sum + w e
 
-/-- The decompositions of `l ++ [x]`. -/
-theorem append_singleton_eq_append_cons {l p t : List α} {x z : α}
-    (h : l ++ [x] = p ++ z :: t) :
-    (l = p ∧ x = z ∧ t = []) ∨ ∃ t', l = p ++ z :: t' ∧ t = t' ++ [x] := by
-  rcases List.eq_nil_or_concat t with rfl | ⟨t', y, rfl⟩
-  · exact .inl ((List.append_inj' h rfl).imp_right fun h => ⟨by simpa using h, rfl⟩)
-  · rw [List.concat_eq_append, ← List.cons_append, ← List.append_assoc] at h
-    obtain ⟨h, h'⟩ := List.append_inj' h rfl
-    refine .inr ⟨t', h, ?_⟩
-    rw [List.concat_eq_append, List.singleton_inj.1 h']
-
 variable [AddCommMonoid K] [LE K] {w : β → K} {l : List α} {s : ScanState α β K}
 
 /-- An edge between nodes that are not scanned is not scanned. -/
@@ -422,12 +412,12 @@ theorem IsRunState.iteration (hG : IsMultigraph G) (h : IsRunState G w l s) {x :
     simp only [ScanState.edges_scanList, Set.mem_union, Set.mem_ofPred_eq, not_or] at he
     exact (ScanState.q_scanList_of_notMem he.2).trans (h.q_eq_zero e he.1)
   · intro p z t hl y hy hyp
-    rcases append_singleton_eq_append_cons hl with ⟨rfl, rfl, -⟩ | ⟨t', hl, -⟩
+    rcases List.append_singleton_eq_append_cons hl with ⟨rfl, rfl, -⟩ | ⟨t', hl, -⟩
     · rw [← h.r_eq y hyp, ← h.r_eq x hxl]
       exact hmax y hy fun hys => hyp ((h.mem_nodes y).1 hys)
     · exact h.largest p z t' hl y hy hyp
   · intro p z t hl y hyp hyz
-    rcases append_singleton_eq_append_cons hl with ⟨rfl, rfl, -⟩ | ⟨t', hl, -⟩
+    rcases List.append_singleton_eq_append_cons hl with ⟨rfl, rfl, -⟩ | ⟨t', hl, -⟩
     · refine ⟨_, hnodup y, hes y hyp hyz, fun es₁ e es₂ he => ?_⟩
       rw [← h.r_eq y hyp]
       exact ScanState.q_scanList ho.nodup_edges he

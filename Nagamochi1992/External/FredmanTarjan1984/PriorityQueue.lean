@@ -11,15 +11,18 @@ insertion of an item, the search for a best item and the improvement of a key ta
 time, and the deletion of a best item takes `O(log n)` amortized time.
 
 The programs `heapInit`, `heapInsert`, `heapIncrease` and `heapDeleteMax` implement another
-structure with the same bounds, the hollow heaps of T. D. Hansen, H. Kaplan, R. E. Tarjan and
-U. Zwick, *Hollow heaps*, ACM Trans. Algorithms 13 (2017), 42:1–42:27, in the version with several
-roots.
+structure, the hollow heaps of T. D. Hansen, H. Kaplan, R. E. Tarjan and U. Zwick, *Hollow heaps*,
+ACM Trans. Algorithms 13 (2017), 42:1–42:27, in the version with several roots. As in that version,
+the logarithm in the time of a deletion is that of the number of nodes created, which counts the
+increases of keys besides the insertions; for the bound of CAPFOREST this makes no difference. The
+search for a best item is part of the deletion: no pointer to it is kept between the operations.
 
-The amortized analysis is theirs. The potential counts the roots, the hollow nodes and the children
-of the hollow nodes. An increase of a key makes one hollow node, which keeps at most two children. A
-deletion destroys the hollow roots and links the others until their ranks are distinct. The ranks
-are at most logarithmic by a counting argument: every node of rank `r + 1` or `r + 2` has a child of
-rank `r`, so that at least twice as many nodes have the rank `r` as have the rank `r + 2`. -/
+The amortized analysis is a variant of theirs. The potential counts the roots, the hollow nodes and
+the children of the hollow nodes. An increase of a key makes one hollow node, which keeps at most
+two children. A deletion destroys the hollow roots and links the others until their ranks are
+distinct. The ranks are at most logarithmic by a counting argument: every node of rank `r + 1` or
+`r + 2` has a child of rank `r`, so that at least twice as many nodes have the rank `r` as have the
+rank `r + 2`. -/
 
 @[expose] public section
 
@@ -147,8 +150,8 @@ theorem heapIncrease_spec : ∃ C : ℕ, ∀ {B Φ : ℕ} {s : Memory} {X : Set 
       ⟨L', T', ch', R', ?_⟩, by simp⟩
     simpa using h'
 
-/-- **[3, Theorem 1]** (`heap:delete-max`). FINDMAX followed by DELETEMAX takes logarithmic amortized
-time. -/
+/-- **[3, Theorem 1]** (`heap:delete-max`). FINDMAX followed by DELETEMAX takes logarithmic
+amortized time. -/
 theorem heapDeleteMax_spec : ∃ C : ℕ, ∀ {B Φ k : ℕ} {s : Memory} {X : Set ℕ} {κ : ℕ → ℝ},
     IsHeap B s X κ Φ → X.Nonempty → Φ + C * (Nat.log 2 B + 1) ≤ k →
       wp heapDeleteMax (fun s' k' => ∃ Φ', IsHeap B s' (X \ {s'.nat "x"}) κ Φ' ∧

@@ -294,9 +294,10 @@ end Procedures
 
 The running times are those of programs on a random-access machine with unit costs. Its memory has
 registers and arrays of natural numbers, which can be addresses, and registers and arrays of real
-numbers. A program can copy, compare, and address indirectly; on natural numbers it can only add
-or subtract one, so that a natural number grows by at most the size of an expression at each step
-and always fits in a machine word of logarithmic length; on real numbers it can only add. -/
+numbers. A program can copy, compare, and address indirectly. On natural numbers it can only add
+or subtract one, so that the numbers it computes exceed those of the input by at most a constant
+times the number of steps. On real numbers it can only add, at unit cost whatever their size, as the
+paper supposes for the capacities. -/
 
 /-- The memory of the machine. Registers and arrays have names. -/
 @[ext]

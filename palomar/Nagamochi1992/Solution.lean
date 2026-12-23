@@ -103,10 +103,10 @@ theorem lemma5_3 {α β : Type*} {G : Graph α β} {c : β → ℝ} (hN : IsNetw
     IsLeast ((fun j => minCapacityDegree (H j) c) '' Set.Icc 1 (V(G).ncard - 1)) (minCut G c) :=
   Nagamochi1992.lemma5_3 hN hH
 
-/-- **Theorem 5.1**. A minimum cut `F` of a network `N = (G, c)` and its value `c(N)` can be computed
-by MINCUT in `O(|E| + p|V| + |V|² log |V|)` time, where `p` is the number of pairs of nodes between
-which `G` has an edge. The time is also `O(|E||V| + |V|² log |V|)`: the theorem says so for a simple
-graph, where `p = |E|`, and the abstract for every network. -/
+/-- **Theorem 5.1**. A minimum cut `F` of a network `N = (G, c)` and its value `c(N)` can be
+computed by MINCUT in `O(|E| + p|V| + |V|² log |V|)` time, where `p` is the number of pairs of nodes
+between which `G` has an edge. The time is also `O(|E||V| + |V|² log |V|)`: the theorem says so for
+a simple graph, where `p = |E|`, and the abstract for every network. -/
 theorem theorem5_1 : ∃ (P : Program) (C : ℕ), ∀ (G : Graph ℕ ℕ) (c : ℕ → ℝ), IsNetwork G c →
     ∀ s : Memory, s.HoldsNetwork G c → ∃ t s', Runs P s t s' ∧
       t ≤ C * (E(G).ncard + adjacentPairs G * V(G).ncard +

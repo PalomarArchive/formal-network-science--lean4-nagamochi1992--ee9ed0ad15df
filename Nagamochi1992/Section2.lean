@@ -20,10 +20,9 @@ theorem isCut_edgeCut_of_ne {X : Set α} (hX : X ⊆ V(G)) (hne : X.Nonempty) (h
     IsCut G (G.edgeCut X) :=
   ⟨edgeCut_subset_edgeSet, not_connected_deleteEdges_iff.2 ⟨X, hX, hne, hV, subset_rfl⟩⟩
 
-set_option linter.unusedVariables false in
 /-- **Section 2** (`sec2:cut`). "Any `E(X) ≠ ∅` is a cut." -/
-theorem isCut_edgeCut (hG : IsMultigraph G) {X : Set α} (hX : X ⊆ V(G))
-    (hE : (G.edgeCut X).Nonempty) : IsCut G (G.edgeCut X) := by
+theorem isCut_edgeCut {X : Set α} (hX : X ⊆ V(G)) (hE : (G.edgeCut X).Nonempty) :
+    IsCut G (G.edgeCut X) := by
   obtain ⟨e, he⟩ := hE
   obtain ⟨u, v, huv, hu, hv⟩ := mem_edgeCut_iff.1 he
   exact isCut_edgeCut_of_ne hX ⟨u, hu⟩ fun h => hv (h ▸ huv.right_mem)

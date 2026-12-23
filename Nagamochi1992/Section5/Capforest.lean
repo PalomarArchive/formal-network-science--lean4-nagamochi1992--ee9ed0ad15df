@@ -1,6 +1,7 @@
 module
 
 public import Nagamochi1992.Appendix
+public import Nagamochi1992.Section5.Component
 public import Nagamochi1992.Section5.Expand
 public import Mathlib.Algebra.Order.BigOperators.Ring.Finset
 public import Mathlib.Basic.Real.Pointwise
@@ -140,9 +141,10 @@ theorem isGreatest_last (hN : IsNetwork G c) {l : List α} {t : α} {q : β → 
     tauto
 
 /-- **Lemma 5.1 (1)** (`lem:5.1.1`), with its display **(5.1)** (`eq:5.1`). There exists an edge
-`e ∈ E` with `q(e) ≥ δ(N)`. The statement supposes that `G` has an edge.
-Departure from the paper: the paper takes an edge of `E(t)` for the last node `t`. If `G` is not
-connected, `E(t) = ∅` is possible; then `δ(N) = 0`, and any edge will do. -/
+`e ∈ E` with `q(e) ≥ δ(N)`. The statement supposes that `G` has an edge, which the paper does not
+say: without edges there is none to find. Departure from the paper: the paper takes an edge of
+`E(t)` for the last node `t`. If `G` is not connected, `E(t) = ∅` is possible; then `δ(N) = 0`, and
+any edge will do. -/
 theorem lemma5_1_1 (hN : IsNetwork G c) (hE : E(G).Nonempty) {l : List α} {q : β → ℝ}
     (h : Capforest G c l q) : ∃ e ∈ E(G), minCapacityDegree G c ≤ q e := by
   have hG := hN.toIsMultigraph
@@ -164,8 +166,13 @@ theorem lemma5_1_1 (hN : IsNetwork G c) (hE : E(G).Nonempty) {l : List α} {q : 
       exact ⟨e, edgeCut_subset_edgeSet he, hδ.trans_eq hqe.symm⟩
 
 /-- **(5.6)** (`eq:5.6`). If `c(e) < c'(e)` for all the edges, and CAPFOREST scans the nodes of the
-two networks in the same order, then `q(e) < q'(e)`, provided that it also scans the edges between
-each pair of nodes in the same order: this is a choice of `q'` for the given `q`. -/
+two networks in the same order, then `q(e) < q'(e)`, for a `q'` that CAPFOREST can compute.
+
+Departure from the paper: the paper derives (5.6) from the order of the nodes alone. With parallel
+edges this is not enough. For two edges `e₁, e₂` between two nodes, `c = (1, 10)` and
+`c' = (1.1, 10.1)`, the order `e₁, e₂` in `N` gives `q(e₂) = 11`, and the order `e₂, e₁` in `N'`
+gives `q'(e₂) = 10.1`. Here `q'` belongs to the run on `N'` that also scans the edges between each
+pair of nodes in the same order as the run on `N`. -/
 theorem equation5_6 (hN : IsNetwork G c) {c' : β → ℝ} (hc : ∀ e ∈ E(G), c e < c' e) {l : List α}
     {q q₀ : β → ℝ} (h : Capforest G c l q) (h' : Capforest G c' l q₀) :
     ∃ q', Capforest G c' l q' ∧ ∀ e ∈ E(G), q e < q' e := by
@@ -264,8 +271,8 @@ theorem exists_common_denominator (hG : IsMultigraph G) {c : β → ℚ} (hc : �
   choose c' hc' using this
   exact ⟨c', fun e he => by exact_mod_cast hc' e he⟩
 
-/-- **Proof of Lemma 5.1 (2)** (`lem:5.1.2.scaling`). CAPFOREST can scan the nodes of the network with
-the capacities `c̃(e) = M c(e)` in the previous order, and then `q̃(e) = M q(e)`. -/
+/-- **Proof of Lemma 5.1 (2)** (`lem:5.1.2.scaling`). CAPFOREST can scan the nodes of the network
+with the capacities `c̃(e) = M c(e)` in the previous order, and then `q̃(e) = M q(e)`. -/
 theorem capforest_mul (hG : IsMultigraph G) {M : ℝ} (hM : 0 < M) {l : List α} {q : β → ℝ}
     (h : Capforest G c l q) : Capforest G (fun e => M * c e) l (fun e => M * q e) := by
   obtain ⟨hq, hq0⟩ := (capforest_iff_isScan hG _ l q).1 h
@@ -302,13 +309,13 @@ theorem maxFlow_le_capacity (hN : IsNetwork G c) {x y : α} (hx : x ∈ V(G)) (h
   rintro _ ⟨F', ⟨hF'E, -⟩, rfl⟩
   exact finsum_nonneg fun e => finsum_nonneg fun he => (hN.capacity_pos e (hF'E he)).le
 
-/-- **Lemma 5.1 (2)** (`lem:5.1.2`), with its display **(5.2)** (`eq:5.2`). `f(u, v; N) ≥ q(e)` for
-any `e = (u, v) ∈ E`.
-If (5.2) does not hold for `e`, there is a cut `F` that separates `u` and `v` with **(5.3)**
-(`eq:5.3`), `Δ = q(e) - ∑_{e' ∈ F} c(e') > 0`, and the rational vector `c'` of Lemma A for
-`α = Δ/|E|` contradicts the rational case: `∑_{e' ∈ F} c'(e') ≤ q(e) < q'(e)`. -/
-theorem lemma5_1_2 (hN : IsNetwork G c) {l : List α} {q : β → ℝ} (h : Capforest G c l q) {e : β}
-    {u v : α} (huv : G.IsLink e u v) : q e ≤ maxFlow G c u v := by
+/-- **Lemma 5.1 (2)** for a connected graph `G` and a real vector `c`. If (5.2) does not hold for
+`e`, there is a cut `F` that separates `u` and `v` with **(5.3)** (`eq:5.3`),
+`Δ = q(e) - ∑_{e' ∈ F} c(e') > 0`, and the rational vector `c'` of Lemma A for `α = Δ/|E|`
+contradicts the rational case: `∑_{e' ∈ F} c'(e') ≤ q(e) < q'(e)`. -/
+theorem lemma5_1_2_of_connected (hN : IsNetwork G c) (hconn : Connected G) {l : List α}
+    {q : β → ℝ} (h : Capforest G c l q) {e : β} {u v : α} (huv : G.IsLink e u v) :
+    q e ≤ maxFlow G c u v := by
   have hG := hN.toIsMultigraph
   have huv' : u ≠ v := by
     rintro rfl
@@ -320,7 +327,8 @@ theorem lemma5_1_2 (hN : IsNetwork G c) {l : List α} {q : β → ℝ} (h : Capf
     exact sub_pos.2 hlt
   have hEpos : (0 : ℝ) < E(G).ncard :=
     Nat.cast_pos.2 ((Set.ncard_pos hG.finite_edgeSet).2 ⟨e, huv.edge_mem⟩)
-  obtain ⟨c', hc', q₀, hq₀⟩ := lemmaA hN h (div_pos hΔ hEpos)
+  obtain ⟨c', hc', q₀, hq₀⟩ :=
+    lemmaA_of_connected hN hconn h (div_pos hΔ hEpos)
   obtain ⟨q', hq', hqq'⟩ := equation5_6 hN (fun e he => (hc' e he).1) h hq₀
   have hpos : ∀ e ∈ E(G), (0 : ℝ) < c' e := fun e he => (hN.capacity_pos e he).trans (hc' e he).1
   have hflow := maxFlow_le_capacity ⟨hG, hpos⟩ huv.left_mem huv.right_mem huv' hFE hF
@@ -340,5 +348,15 @@ theorem lemma5_1_2 (hN : IsNetwork G c) {l : List α} {q : β → ℝ} (h : Capf
           gcongr
       _ = q e := by rw [mul_div_cancel₀ _ hEpos.ne', add_sub_cancel]
   exact (hrat.trans (hflow.trans hsum)).not_gt (hqq' e huv.edge_mem)
+
+/-- **Lemma 5.1 (2)** (`lem:5.1.2`), with its display **(5.2)** (`eq:5.2`). `f(u, v; N) ≥ q(e)` for
+any `e = (u, v) ∈ E`. If `G` is not connected, the argument is applied to the component that
+contains `e`. -/
+theorem lemma5_1_2 (hN : IsNetwork G c) {l : List α} {q : β → ℝ} (h : Capforest G c l q) {e : β}
+    {u v : α} (huv : G.IsLink e u v) : q e ≤ maxFlow G c u v := by
+  classical
+  obtain ⟨hH, hconn, huvH, hscan, hflow⟩ := capforest_component hN h huv
+  have := lemma5_1_2_of_connected hH hconn hscan huvH
+  rwa [Set.indicator_of_mem huvH.edge_mem, hflow] at this
 
 end Nagamochi1992

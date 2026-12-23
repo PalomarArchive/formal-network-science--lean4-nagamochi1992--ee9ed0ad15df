@@ -1,6 +1,6 @@
 module
 
-public import Nagamochi1992.Programs.Representation
+public import Nagamochi1992.Programs.Chain
 
 /-! # The trees of a hollow heap
 
@@ -17,18 +17,6 @@ arrays of the programs, and shows that each operation keeps the description. -/
 namespace Nagamochi1992.External.FredmanTarjan1984.HollowHeap
 
 open Programs Function
-
-/-! ### Linked lists -/
-
-/-- A linked list depends only on the pointers of its entries. -/
-theorem chain_congr {next next' : ℕ → ℕ} {p : ℕ} {l : List ℕ} (h : Chain next p l)
-    (hn : ∀ i ∈ l, next' i = next i) : Chain next' p l := by
-  induction l generalizing p with
-  | nil => exact h
-  | cons i l ih =>
-    refine ⟨h.1, ?_⟩
-    rw [hn i List.mem_cons_self]
-    exact ih h.2 fun j hj => hn j (List.mem_cons_of_mem _ hj)
 
 /-- The numbers `r - 1, …, 1, 0`: the ranks of the children of a full node of rank `r`. -/
 def down : ℕ → List ℕ
@@ -82,7 +70,7 @@ theorem congr (h : Trees item sib kid rank key L T ch) (hitem : ∀ ν ∈ L, it
     (hch : ∀ ν ∈ L, ch' ν = ch ν) : Trees item' sib' kid' rank' key' L T ch' where
   chain ν hν := by
     rw [hkid ν hν, hch ν hν]
-    exact chain_congr (h.chain ν hν) fun c hc =>
+    exact Chain.congr (h.chain ν hν) fun c hc =>
       hsib c (h.child_mem ν hν c hc) (h.child_notMem ν hν c hc)
   root_mem := h.root_mem
   child_mem ν hν := by rw [hch ν hν]; exact h.child_mem ν hν
@@ -248,7 +236,7 @@ theorem cut (h : Trees item sib kid rank key L T ch) (hn : n ∉ L) (hν : ν �
   · simp only [Finset.mem_insert, forall_eq_or_imp]
     refine ⟨?_, fun ξ hξ => ?_⟩
     · rw [hchn, hkidn]
-      refine chain_congr hchain.2.2 fun c hc => ?_
+      refine Chain.congr hchain.2.2 fun c hc => ?_
       rw [hsib c (hcL.2.2 c hc), ite_eq_right fun e : c = c₂ => hnd.2.1 (e ▸ hc)]
     · by_cases e : ξ = ν
       · subst e
@@ -258,7 +246,7 @@ theorem cut (h : Trees item sib kid rank key L T ch) (hn : n ∉ L) (hν : ν �
           exact hchain.2.1
         · simp [Chain, hsib c₂ hcL.2.1]
       · rw [hcho ξ hξ e, hkid ξ hξ]
-        refine chain_congr (h.chain ξ hξ) fun c hc => ?_
+        refine Chain.congr (h.chain ξ hξ) fun c hc => ?_
         rw [hsib c (h.child_mem ξ hξ c hc), ite_eq_right]
         rintro rfl
         exact e (h.parent_unique ξ hξ ν hν c hc (by simp [hch]))
@@ -314,7 +302,7 @@ theorem destroy (h : Trees item sib kid rank key L T ch) (hν : ν ∈ T)
   constructor
   · intro ξ hξ
     rw [Finset.mem_erase] at hξ
-    exact chain_congr (h.chain ξ hξ.2) fun c hc => hsib c fun hc' =>
+    exact Chain.congr (h.chain ξ hξ.2) fun c hc => hsib c fun hc' =>
       hξ.1 (h.parent_unique ξ hξ.2 ν hνL c hc hc')
   · intro t ht
     simp only [Finset.mem_union, Finset.mem_erase, List.mem_toFinset] at ht ⊢
@@ -366,9 +354,9 @@ theorem link (h : Trees item sib kid rank key L T ch) (hν : ν ∈ T) (hμ : μ
       rw [hchν, update_self]
       refine ⟨rfl, ?_⟩
       rw [update_self]
-      exact chain_congr (h.chain ξ hξ) (hsib ξ hξ)
+      exact Chain.congr (h.chain ξ hξ) (hsib ξ hξ)
     · rw [hcho ξ e, update_of_ne e]
-      exact chain_congr (h.chain ξ hξ) (hsib ξ hξ)
+      exact Chain.congr (h.chain ξ hξ) (hsib ξ hξ)
   · exact fun t ht => h.root_mem t (Finset.mem_of_mem_erase ht)
   · intro ξ hξ c hc
     obtain ⟨-, rfl⟩ | hc := (hmem ξ c).1 hc

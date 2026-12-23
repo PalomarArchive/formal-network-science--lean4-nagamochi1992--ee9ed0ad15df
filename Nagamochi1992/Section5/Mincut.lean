@@ -357,9 +357,8 @@ private theorem isLink_eq_iff {e e' : β} {x y : α} (h : G.IsLink e x y) :
 private theorem restrict_isLink_iff {R : Set β} {e : β} {x y : α} :
     (G.restrict R).IsLink e x y ↔ e ∈ R ∧ G.IsLink e x y := Iff.rfl
 
-set_option linter.unusedVariables false in
 /-- The parallel edges of a network can be merged. -/
-theorem exists_isMerging (hN : IsNetwork G c) : ∃ R c', IsMerging G c R c' := by
+theorem exists_isMerging (G : Graph α β) (c : β → ℝ) : ∃ R c', IsMerging G c R c' := by
   obtain ⟨R, hR, hbij⟩ := Set.exists_subset_bijOn E(G) G.IsLink
   refine ⟨R, fun e => capacity c {e' | G.IsLink e' = G.IsLink e}, hR, fun e x y h => ?_,
     fun e he e' he' x y h h' => hbij.injOn he he' ((isLink_eq_iff h').2 h), fun e _ x y h => ?_⟩
@@ -456,7 +455,7 @@ end IsMerging
 
 /-- **Section 1** (`sec1:pairs`). `p ≤ |E|`. -/
 theorem adjacentPairs_le (hG : IsMultigraph G) : adjacentPairs G ≤ E(G).ncard := by
-  obtain ⟨R, c', h⟩ := exists_isMerging (isNetwork_one hG)
+  obtain ⟨R, c', h⟩ := exists_isMerging G fun _ => 1
   exact h.ncard_eq ▸ Set.ncard_le_ncard h.subset hG.finite_edgeSet
 
 /-- **Section 5** (`sec5:merge`). `G'` is simple, `|E'| = p`, and a minimum cut `F` of the network

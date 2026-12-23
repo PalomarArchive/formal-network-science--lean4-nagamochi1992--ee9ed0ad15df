@@ -145,7 +145,7 @@ theorem PartialScan.append [AddCommMonoid K] [LinearOrder K] (hG : IsMultigraph 
     · exact h.subset y hy
     · exact List.mem_singleton.1 hy ▸ hx
   · intro p₁ z p₂ hp y hy hyp
-    obtain ⟨rfl, rfl, -⟩ | ⟨t, hp, -⟩ := append_singleton_eq_append_cons hp
+    obtain ⟨rfl, rfl, -⟩ | ⟨t, hp, -⟩ := List.append_singleton_eq_append_cons hp
     · rw [← h.r_eq y hy hyp, ← h.r_eq x hx hxp]
       exact hmax y hy hyp
     · exact h.largest p₁ z t hp y hy hyp
@@ -155,7 +155,7 @@ theorem PartialScan.append [AddCommMonoid K] [LinearOrder K] (hG : IsMultigraph 
     rw [scanPairs_fst (hnot y hy hyp.1 hyp.2), h.r_eq y hy hyp.1,
       backWeight_append_singleton hG hxp, finsum_mem_isLink_eq_sum hnd hes]
   · intro p₁ z p₂ hp y hy hyp hyz
-    obtain ⟨rfl, rfl, -⟩ | ⟨t, hp, -⟩ := append_singleton_eq_append_cons hp
+    obtain ⟨rfl, rfl, -⟩ | ⟨t, hp, -⟩ := List.append_singleton_eq_append_cons hp
     · obtain ⟨hnd, hes⟩ := nodup_and_mem_filter_pairs hL hmem y
       refine ⟨_, hnd, hes, fun es₁ e es₂ he => ?_⟩
       rw [scanPairs_snd hL (hnot y hy hyp hyz) he, h.r_eq y hy hyp]

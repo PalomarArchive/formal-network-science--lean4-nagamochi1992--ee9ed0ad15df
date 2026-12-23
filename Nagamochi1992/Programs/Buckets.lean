@@ -9,7 +9,8 @@ The unscanned nodes are in buckets by their labels. The bucket `i` is a linked l
 the entry `h` stands for the node `bnode[h]`. When the label of a node grows, a new entry is made in
 the bucket of its new label, and the former entry stays where it is. An entry of an unscanned node
 is thus in a bucket of index at most the label of the node, and each unscanned node has an entry in
-the bucket of its label. -/
+the bucket of its label. In [8] the node itself moves to its new bucket, and the nonempty buckets
+are linked to each other; both ways take linear time in all. -/
 
 @[expose] public section
 

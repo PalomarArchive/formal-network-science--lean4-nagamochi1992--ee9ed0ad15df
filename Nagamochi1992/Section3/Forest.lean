@@ -56,9 +56,13 @@ theorem capforest_line6 (hG : IsMultigraph G) {c : β → ℝ} {l : List α} {s 
   obtain ⟨t, ht, rfl⟩ := capforestRun_iff.1 h
   exact ((ht.mono fun _ _ _ => IsGroupedOrder.isEdgeOrder).isRunState hG).unscanned hx he hxy
 
-/-- The runs of FOREST as described in [8], which "has no rule as to how to select an edge among all
-unscanned edges incident to `x`": `o` lists these edges, each once and each with its other end, in
-any order. -/
+/-- The runs of FOREST with the selection of edges of [8], which "has no rule as to how to select an
+edge among all unscanned edges incident to `x`": `o` lists these edges, each once and each with its
+other end, in any order.
+
+Line 8 of the procedure of [8], which also updates the label `r(x)` of the node that is scanned, is
+left out, as in the paper. It does not change the sets `E_i`: [8] remarks that FOREST "without line
+8 also works correctly", since `r(x)` is not referred to again. -/
 inductive UngroupedForestRun (G : Graph α β) : List α → ForestState α β → Prop
   | start : UngroupedForestRun G [] ⟨∅, ∅, fun _ => 0, fun _ => ∅⟩
   | iteration {l : List α} {s : ForestState α β} {x : α} {o : List (α × β)}
@@ -68,8 +72,8 @@ inductive UngroupedForestRun (G : Graph α β) : List α → ForestState α β �
       UngroupedForestRun G (l ++ [x])
         { o.foldl (fun s p => s.scan p.1 p.2) s with nodes := insert x s.nodes }
 
-/-- A run of FOREST as described in [8] is a scan with the weights `1` that takes the edges of each
-node in any order. -/
+/-- A run of FOREST with the selection of edges of [8] is a scan with the weights `1` that takes the
+edges of each node in any order. -/
 theorem ungroupedForestRun_iff {l : List α} {s : ForestState α β} :
     UngroupedForestRun G l s ↔
       ∃ t, ScanRun G (fun _ => 1) (IsEdgeOrder G) l t ∧ t.toForest = s := by
@@ -120,7 +124,7 @@ theorem lemma3_3_1 (hG : IsMultigraph G) {l : List α} {E : ℕ → Set β} (h :
   obtain ⟨x, hx, y, hy, hxy, hmin⟩ := (equation2_2 (hG.prefixGraph E i)).1
   rw [← hmin]
   exact (min_le_min_right i ((equation2_2 hG).2 ⟨x, hx, y, hy, hxy, rfl⟩)).trans
-    (lemma3_1 hG (lemma3_2_partition hG h).1 i hx hy hxy)
+    (lemma3_1 hG (lemma3_2_partition hG h).1 i hxy)
 
 /-- **Proof of Lemma 3.3 (2)** (`lem:3.3.last`), [8, Lemma 2.6]. For the last node `t` scanned by
 FOREST, `|E_i ∩ E(t)| = 1` for `i = 1, 2, …, |E(t)|`. -/
@@ -145,7 +149,8 @@ theorem lemma3_3_2 (hG : IsMultigraph G) {l : List α} {E : ℕ → Set β} (h :
     have hone := ncard_inter_edgeCut_last hG h hδ (minDegree_le ht)
     exact (Set.nonempty_of_ncard_ne_zero (hone.trans_ne one_ne_zero)).mono Set.inter_subset_left
 
-/-- **Lemma 3.3 (3)** (`lem:3.3.3`), [8, Lemma 2.4 (a)]. Any edge `e = (u, v) ∈ E_i` satisfies
+/-- **Lemma 3.3 (3)** (`lem:3.3.3`). The paper refers to [8, Lemma 2.4 (a)], and the bound follows
+from both parts of that lemma. Any edge `e = (u, v) ∈ E_i` satisfies
 `λ(u, v; G) ≥ λ(u, v; G_i) ≥ i`. -/
 theorem lemma3_3_3 (hG : IsMultigraph G) {l : List α} {E : ℕ → Set β} (h : Forest G l E) {i : ℕ}
     {e : β} {u v : α} (he : e ∈ E i) (huv : G.IsLink e u v) :

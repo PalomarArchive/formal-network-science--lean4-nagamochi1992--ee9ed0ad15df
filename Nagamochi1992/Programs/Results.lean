@@ -191,12 +191,15 @@ theorem runCapforest_spec : ∃ C : ℕ, ∀ (s : Memory) (G : Graph ℕ ℕ) (c
 def markCurrent : Program :=
   forLt "e" "m" ("F"⟦"e"⟧ ≔ 𝟎) ;; forLt "j" "M" ("F"⟦"eid"⟪"j"⟫⟧ ≔ 𝟏)
 
-/-- `markCurrent` marks the edges of the current graph, in time `O(|E| + 1)`. -/
-theorem markCurrent_spec {H : Graph ℕ ℕ} (hG : IsMultigraph G) (hs : s.HoldsGraph G)
-    (hH : Current s H) (hHG : E(H) ⊆ E(G)) :
-    Within markCurrent s (6 * E(G).ncard + 4) fun s' => s'.markedEdges G = E(H) := by
-  have hM : s.nat "M" ≤ E(G).ncard :=
-    hH.ncard_edgeSet ▸ Set.ncard_le_ncard hHG hG.finite_edgeSet
+/-- `markCurrent` marks the edges of the current graph, which form the set `R`, in time
+`O(|E| + 1)`. It does not use the nodes of the current graph. -/
+theorem markCurrent_spec {R : Set ℕ} (hG : IsMultigraph G) (hs : s.HoldsGraph G)
+    (hR : Set.BijOn (s.natArray "eid") {j | j < s.nat "M"} R) (hRG : R ⊆ E(G)) :
+    Within markCurrent s (6 * E(G).ncard + 4) fun s' => s'.markedEdges G = R := by
+  have hM : s.nat "M" ≤ E(G).ncard := by
+    refine le_trans (le_of_eq ?_) (Set.ncard_le_ncard hRG hG.finite_edgeSet)
+    rw [← hR.image_eq, hR.injOn.ncard_image]
+    exact ((Set.ncard_eq_toFinset_card' _).trans (by simp)).symm
   refine Within.mono (T := (1 + 2) * E(G).ncard + 2 + ((1 + 2) * s.nat "M" + 2)) ?_ (by omega)
     fun _ h => h
   refine (Within.forLt (N := E(G).ncard) (c := 1) (fun j s' => ∀ e < j, s'.natArray "F" e = 0)
@@ -236,30 +239,31 @@ theorem markCurrent_spec {H : Graph ℕ ℕ} (hG : IsMultigraph G) (hs : s.Holds
       ext e
       have hlt : e ∈ E(G) ↔ e < E(G).ncard := by
         rw [ncard_edgeSet_of_holds hs, hs.edgeSet_eq, Set.mem_ofPred_eq]
-      rw [Memory.markedEdges, Set.mem_ofPred_eq, ← hH.bijOn_eid.image_eq]
+      rw [Memory.markedEdges, Set.mem_ofPred_eq, ← hR.image_eq]
       constructor
       · rintro ⟨he, hFe⟩
         exact (hF₂ e (hlt.1 he)).1 hFe
       · rintro ⟨i, hi, rfl⟩
-        have he := hHG (hH.bijOn_eid.mapsTo hi)
+        have he := hRG (hR.mapsTo hi)
         exact ⟨he, (hF₂ _ (hlt.1 he)).2 ⟨i, hi, rfl⟩⟩
 
-/-- `mergeEdges` and `markCurrent` merge the parallel edges, in time `O(|V| + |E|)`. -/
-theorem mergeEdges_markCurrent_spec : ∃ C : ℕ, ∀ (s : Memory) (G : Graph ℕ ℕ) (c : ℕ → ℝ),
+/-- `mergeParallel` and `markCurrent` merge the parallel edges and mark those that remain, in time
+`O(|E| + 1)`. -/
+theorem mergeParallel_markCurrent_spec : ∃ C : ℕ, ∀ (s : Memory) (G : Graph ℕ ℕ) (c : ℕ → ℝ),
     IsNetwork G c → s.HoldsNetwork G c →
-      Within (mergeEdges ;; markCurrent) s (C * (V(G).ncard + E(G).ncard)) fun s' =>
+      Within (mergeParallel ;; markCurrent) s (C * (E(G).ncard + 1)) fun s' =>
         IsMerging G c (s'.markedEdges G) (s'.realArray "w") := by
-  obtain ⟨C, h⟩ := mergeEdges_spec
+  obtain ⟨C, h⟩ := mergeParallel_spec
   refine ⟨C + 6, fun s G c hN hs => ?_⟩
-  refine ((h s G c hN hs).seq fun s₁ ⟨R, hR, hcur⟩ hf₁ => ((markCurrent_spec hN.toIsMultigraph
-    (holdsGraph_frame hs.toHoldsGraph hf₁ ?_ ?_ ?_ ?_) hcur
-      Set.inter_subset_left).frame.mono le_rfl ?_)).mono ?_ fun _ h => h
+  refine ((h s G c hN hs).seq fun s₁ ⟨R, hR, heid, _⟩ hf₁ => ((markCurrent_spec hN.toIsMultigraph
+    (holdsGraph_frame hs.toHoldsGraph hf₁ ?_ ?_ ?_ ?_) heid
+      hR.subset).frame.mono le_rfl ?_)).mono ?_ fun _ h => h
   any_goals decide
   · rintro s₂ ⟨hF, hf₂⟩
-    rw [hF, hf₂.realArray _ (by decide), edgeSet_restrict, Set.inter_eq_right.2 hR.subset]
+    rw [hF, hf₂.realArray _ (by decide)]
     exact hR
-  · have := hN.two_le_ncard
-    nlinarith
+  · rw [add_mul]
+    omega
 
 /-! ### Theorem 5.1 -/
 

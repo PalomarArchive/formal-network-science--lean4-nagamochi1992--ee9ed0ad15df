@@ -143,8 +143,9 @@ theorem IsMinimumCut.eq_edgeCut (hG : IsMultigraph G) {F : Set β} (hF : IsMinim
   (Set.eq_of_subset_of_ncard_le hXF (hF.2 _ (isCut_edgeCut_of_ne hX hne hV))
     (hG.finite_edgeSet.subset hF.1.1)).symm
 
-/-- A minimum cut `F` is `E(X)` for some set `X` of nodes, neither empty nor full, and
-`λ(x, y) = |F|` for any `x ∈ X` and `y ∈ V - X`. The graph can be disconnected, and then `F = ∅`. -/
+/-- **(4.8)** (`eq:4.8`), for any multigraph. A minimum cut `F` is `E(X)` for some set `X` of nodes,
+neither empty nor full, and `λ(x, y) = |F|` for any `x ∈ X` and `y ∈ V - X`. The graph can be
+disconnected, and then `F = ∅`. -/
 theorem IsMinimumCut.exists_eq_edgeCut (hG : IsMultigraph G) {F : Set β} (hF : IsMinimumCut G F) :
     ∃ X ⊆ V(G), X.Nonempty ∧ X ≠ V(G) ∧ F = G.edgeCut X ∧
       ∀ x ∈ X, ∀ y ∈ V(G) \ X, localConnectivity G x y = F.ncard := by
@@ -161,8 +162,9 @@ theorem Joined.mem_iff_of_edgeCut_eq_empty {X : Set α} {x y : α} (h : Joined G
     (hX : G.edgeCut X = ∅) : x ∈ X ↔ y ∈ X :=
   ⟨h.mem_of_edgeCut_eq_empty hX, h.symm.mem_of_edgeCut_eq_empty hX⟩
 
-/-- **(4.8)** (`eq:4.8`). A minimum cut `F` of a connected graph splits it into two connected
-components `X` and `V - X`, and `λ(x, y) = |F|` for any `x ∈ X` and `y ∈ V - X`. -/
+/-- **(4.8)** (`eq:4.8`), for a connected graph. A minimum cut `F` splits it into two connected
+components `X` and `V - X`, and `λ(x, y) = |F|` for any `x ∈ X` and `y ∈ V - X`. The paper says so
+of `G_k` without supposing that it is connected; without this there can be more components. -/
 theorem equation4_8 (hG : IsMultigraph G) (hc : Connected G) {F : Set β} (hF : IsMinimumCut G F) :
     ∃ X ⊆ V(G), X.Nonempty ∧ X ≠ V(G) ∧ F = G.edgeCut X ∧
       (∀ x ∈ X, ∀ y ∈ X, Joined (G.deleteEdges F) x y) ∧
@@ -185,18 +187,12 @@ theorem equation4_8 (hG : IsMultigraph G) (hc : Connected G) {F : Set β} (hF : 
   · by_contra h
     exact key x hx.1 y hy.1 h ⟨fun h => absurd h hx.2, fun h => absurd h hy.2⟩
 
-theorem isMultigraph_prefixGraph (hG : IsMultigraph G) (E : ℕ → Set β) (k : ℕ) :
-    IsMultigraph (prefixGraph G E k) where
-  finite_vertexSet := hG.finite_vertexSet
-  finite_edgeSet := hG.finite_edgeSet.subset restrict_le.edgeSet_mono
-  not_isLink_self e x h := hG.not_isLink_self e x (restrict_le.isLink_mono h)
-  two_le_ncard := hG.two_le_ncard
-
-/-- `λ(G_k) ≤ λ(G)`, as `G_k` is a spanning subgraph of `G`. -/
+/-- **Proof of Corollary 4.1 (1)** (`cor:4.1.1.reduction`), one direction. `λ(G_k) ≤ λ(G)`, as `G_k`
+is a spanning subgraph of `G`. -/
 theorem edgeConnectivity_prefixGraph_le (hG : IsMultigraph G) (E : ℕ → Set β) (k : ℕ) :
     edgeConnectivity (prefixGraph G E k) ≤ edgeConnectivity G := by
   obtain ⟨X, hX, hne, hV, hcard⟩ := (isLeast_edgeConnectivity hG).1
-  refine (edgeConnectivity_le_ncard_edgeCut (isMultigraph_prefixGraph hG E k) hX hne hV).trans ?_
+  refine (edgeConnectivity_le_ncard_edgeCut (hG.prefixGraph E k) hX hne hV).trans ?_
   rw [← hcard]
   refine Set.ncard_le_ncard ?_ (hG.finite_edgeCut X)
   have hle : prefixGraph G E k ≤ G := restrict_le
@@ -219,11 +215,14 @@ is a minimum cut of `G`. As `λ(G) ≥ λ(G_k) = |F|`, it suffices that `G - F` 
 Departure from the paper: `G_k` can be disconnected, and then `F = ∅` and `G_k - F` can have more
 than the two connected components that the paper mentions. The proof uses of `X` only that
 `F = E(X)` in `G_k`, with `X` neither empty nor full, and the equality (4.8), which hold for every
-minimum cut. -/
+minimum cut.
+
+The case `λ(G) = k` of Corollary 4.1 (1) is not covered: a minimum cut of `G_k` need not be a cut of
+`G` then. The program `checkConnectivity` uses `G_{k+1}` for this reason. -/
 theorem isMinimumCut_of_prefixGraph (hG : IsMultigraph G) {l : List α} {E : ℕ → Set β}
     (h : Forest G l E) {k : ℕ} (hk : edgeConnectivity (prefixGraph G E k) < k) {F : Set β}
     (hF : IsMinimumCut (prefixGraph G E k) F) : IsMinimumCut G F := by
-  have hGk := isMultigraph_prefixGraph hG E k
+  have hGk := hG.prefixGraph E k
   have hle : prefixGraph G E k ≤ G := restrict_le
   have hcard := (isMinimumCut_iff hGk hF.1).1 hF
   obtain ⟨X, hX, hne, hV, hFX, hloc⟩ := hF.exists_eq_edgeCut hGk
@@ -250,7 +249,7 @@ theorem isMinimumCut_of_prefixGraph (hG : IsMultigraph G) {l : List α} {E : ℕ
       rw [hle.edgeCut_eq_inter]
       exact ⟨Set.inter_subset_right,
         fun h => heE (h (mem_edgeCut_iff.2 ⟨u, v, huv, huY, hvY⟩)).1⟩
-    have h31 := lemma3_1 hG (lemma3_2_partition hG h).1 k huv.left_mem huv.right_mem hne
+    have h31 := lemma3_1 hG (lemma3_2_partition hG h).1 k hne
     rw [hloc u hu v ⟨huv.right_mem, hv⟩] at h31
     exact absurd h31 (by rw [not_le, lt_min_iff]; exact ⟨hlt, hcard ▸ hk⟩)
   exact ⟨hcut, fun F' hF' => (hcard.trans_le (edgeConnectivity_prefixGraph_le hG E k)).trans

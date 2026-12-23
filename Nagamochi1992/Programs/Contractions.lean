@@ -296,10 +296,10 @@ noncomputable def mincutProcedure {C : ℕ} (hC : ∀ (s : Memory) (H : Graph �
 
 /-! ### The specifications -/
 
-/-- `testec` computes the edge-connectivity `k` and a minimum cut of the current graph `H`, whose
-nodes are those of the input, in time `O(|V|(|V| + |E|))`. The minimum cut is formed by the edges
-between the nodes marked by `side` and the others. If `H` is connected, this is a conclusion of
-TESTEC. -/
+/-- **Theorem 4.1** (`thm:4.1`), for the current graph. `testec` computes the edge-connectivity `k`
+and a minimum cut of the current graph `H`, whose nodes are those of the input, in time
+`O(|V|(|V| + |E|))`. The minimum cut is formed by the edges between the nodes marked by `side` and
+the others. If `H` is connected, this is a conclusion of TESTEC. -/
 theorem testec_spec : ∃ C : ℕ, ∀ (s : Memory) (H : Graph ℕ ℕ), IsMultigraph H → Current s H →
     V(H) = {x | x < s.nat "n"} →
       Within testec s (C * (V(H).ncard * (V(H).ncard + E(H).ncard))) fun s' =>
@@ -327,8 +327,9 @@ theorem testec_spec : ∃ C : ℕ, ∀ (s : Memory) (H : Graph ℕ ℕ), IsMulti
   · obtain ⟨hk, hmin⟩ := Testec.correct hG hrun
     exact ⟨ENat.natCast_inj.1 hk, hbin, hne, hnV, hmin, fun _ => ⟨i, hrun⟩⟩
 
-/-- `mincut` computes the value `k` of a minimum cut and a minimum cut of the current network
-`(H, w)`, in time `O(|V|(|E| + |V| log |V|))`, as `testec` does for a multigraph. -/
+/-- **Theorem 5.1** (`thm:5.1`), for the current network, without the merging of the parallel edges.
+`mincut` computes the value `k` of a minimum cut and a minimum cut of the current network `(H, w)`,
+in time `O(|V|(|E| + |V| log |V|))`, as `testec` does for a multigraph. -/
 theorem mincut_spec : ∃ C : ℕ, ∀ (s : Memory) (H : Graph ℕ ℕ), IsNetwork H (s.realArray "w") →
     Current s H → V(H) = {x | x < s.nat "n"} →
       Within mincut s (C * (V(H).ncard * (E(H).ncard + V(H).ncard * Nat.log 2 V(H).ncard)))

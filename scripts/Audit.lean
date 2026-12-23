@@ -6,8 +6,8 @@ public meta import Lean.DocString
 -- traversal (the module system hides them from a plain `import`): every module of `Nagamochi1992/`
 -- (`External/` and the paper's library), the paper's Solution in `palomar/`, and the modules of the
 -- libraries this repository requires (of CSLib Frontier, those that the max-flow min-cut theorem
--- needs), but no Challenge, which holds a copy of the paper's definitions under the library's names.
--- Generate the lines of this repository with
+-- needs), but no Challenge, which holds a copy of the paper's definitions under the library's
+-- names. Generate the lines of this repository with
 --   { find Nagamochi1992 -name '*.lean'; cd palomar && find . -name Solution.lean; } |
 --     sed 's#^\./##; s/\.lean$//; s#/#.#g; s/^/import all /' | sort
 import all NetworkScience
@@ -33,6 +33,9 @@ import all CslibFrontier.Foundations.LinearAlgebra.Matrix.FourierMotzkin
 import all CslibFrontier.Foundations.LinearAlgebra.Matrix.LinearProgramming
 import all CslibFrontier.Init
 import all Nagamochi1992.Appendix
+import all Nagamochi1992.Basic.Combinatorics.Graph.EdgeCut
+import all Nagamochi1992.Basic.Data.List.Basic
+import all Nagamochi1992.Basic.Data.Set.Card
 import all Nagamochi1992.Cuts
 import all Nagamochi1992.Defs
 import all Nagamochi1992.External.FredmanTarjan1984.HollowHeap.DeleteMax
@@ -80,6 +83,7 @@ import all Nagamochi1992.Section4.Contract
 import all Nagamochi1992.Section4.Contraction
 import all Nagamochi1992.Section4.Testec
 import all Nagamochi1992.Section5.Capforest
+import all Nagamochi1992.Section5.Component
 import all Nagamochi1992.Section5.Expand
 import all Nagamochi1992.Section5.Labels
 import all Nagamochi1992.Section5.Mincut
@@ -121,11 +125,14 @@ namespace Audit
 The traversal stops at them. -/
 meta def externalResults : List (String × Name) :=
   [("[8, Lemma 2.1]", ``Nagamochi1992.External.NagamochiIbaraki1992Sparse.lemma2_1),
-   ("[8, Lemma 2.4 (a)]", ``Nagamochi1992.External.NagamochiIbaraki1992Sparse.le_localConnectivity_label),
+   ("[8, Lemma 2.4 (a)]",
+     ``Nagamochi1992.External.NagamochiIbaraki1992Sparse.le_localConnectivity_label),
    ("[8, Lemma 2.5]", ``Nagamochi1992.External.NagamochiIbaraki1992Sparse.lemma2_5),
    ("[8, Lemma 2.6]", ``Nagamochi1992.External.NagamochiIbaraki1992Sparse.lemma2_6),
-   ("[8, Theorem 2.1], partition", ``Nagamochi1992.External.NagamochiIbaraki1992Sparse.isForestPartition_labelSet),
-   ("[8, Theorem 2.1], sizes", ``Nagamochi1992.External.NagamochiIbaraki1992Sparse.ncard_labelSet_le),
+   ("[8, Theorem 2.1], partition",
+     ``Nagamochi1992.External.NagamochiIbaraki1992Sparse.isForestPartition_labelSet),
+   ("[8, Theorem 2.1], sizes",
+     ``Nagamochi1992.External.NagamochiIbaraki1992Sparse.ncard_labelSet_le),
    ("max-flow min-cut, bound", ``Nagamochi1992.External.MaxFlowMinCut.outflow_le_capacity),
    ("max-flow min-cut", ``Nagamochi1992.External.MaxFlowMinCut.exists_isFlow_outflow_eq_capacity),
    ("[3, Theorem 1], insert", ``Nagamochi1992.External.FredmanTarjan1984.heapInsert_spec),
@@ -152,6 +159,7 @@ meta def paperResults : List (String × Name) :=
    ("sec3:prepare", ``Nagamochi1992.Programs.prepare_time),
    ("lem:3.2", ``Nagamochi1992.lemma3_2_partition),
    ("lem:3.2.time", ``Nagamochi1992.lemma3_2_time),
+   ("lem:3.2.time, other form", ``Nagamochi1992.Programs.forest_spec),
    ("fig:2", ``Nagamochi1992.figure2),
    ("lem:3.3.1", ``Nagamochi1992.lemma3_3_1),
    ("lem:3.3.last", ``Nagamochi1992.ncard_inter_edgeCut_last),
@@ -179,10 +187,14 @@ meta def paperResults : List (String × Name) :=
    ("fig:3.cut", ``Nagamochi1992.figure3_cut),
    ("thm:4.1.iterations", ``Nagamochi1992.Testec.iterations),
    ("thm:4.1", ``Nagamochi1992.theorem4_1),
+   ("thm:4.1, other form", ``Nagamochi1992.Programs.testec_spec),
    ("cor:4.1.1.reduction", ``Nagamochi1992.le_edgeConnectivity_iff_prefixGraph),
+   ("cor:4.1.1.reduction, other form", ``Nagamochi1992.edgeConnectivity_prefixGraph_le),
    ("eq:4.8", ``Nagamochi1992.equation4_8),
+   ("eq:4.8, other form", ``Nagamochi1992.IsMinimumCut.exists_eq_edgeCut),
    ("cor:4.1.1.cut", ``Nagamochi1992.isMinimumCut_of_prefixGraph),
    ("cor:4.1.1", ``Nagamochi1992.corollary4_1_1),
+   ("cor:4.1.1, other form", ``Nagamochi1992.Programs.loadPrefix_testec_spec),
    ("cor:4.1.2", ``Nagamochi1992.corollary4_1_2),
    ("sec5:max-flow-min-cut", ``Nagamochi1992.maxFlow_eq_localMinCut),
    ("sec5:minimum-cut", ``Nagamochi1992.minCut_eq_min_localMinCut),
@@ -195,12 +207,14 @@ meta def paperResults : List (String × Name) :=
    ("heap:increase", ``Nagamochi1992.External.FredmanTarjan1984.heapIncrease_spec),
    ("heap:delete-max", ``Nagamochi1992.External.FredmanTarjan1984.heapDeleteMax_spec),
    ("sec5:capforest.time", ``Nagamochi1992.capforest_time),
+   ("sec5:capforest.time, other form", ``Nagamochi1992.Programs.capforest_spec),
    ("sec5:partition", ``Nagamochi1992.forest_expand),
    ("lem:5.1.last", ``Nagamochi1992.isGreatest_last),
    ("lem:5.1.1", ``Nagamochi1992.lemma5_1_1),
    ("lem:5.1.2.scaling", ``Nagamochi1992.capforest_mul),
    ("lem:5.1.2.flow", ``Nagamochi1992.maxFlow_mul),
    ("eq:5.6", ``Nagamochi1992.equation5_6),
+   ("lem:5.1.2.connected", ``Nagamochi1992.capforest_component),
    ("lem:5.1.2", ``Nagamochi1992.lemma5_1_2),
    ("lem:5.2.1", ``Nagamochi1992.lemma5_2_1),
    ("lem:5.2.2", ``Nagamochi1992.lemma5_2_2),
@@ -208,13 +222,16 @@ meta def paperResults : List (String × Name) :=
    ("sec5:mincut", ``Nagamochi1992.Mincut.correct),
    ("sec5:merge", ``Nagamochi1992.IsMerging.spec),
    ("sec5:merge.time", ``Nagamochi1992.merge_time),
+   ("sec5:merge.time, other form", ``Nagamochi1992.Programs.mergeParallel_spec),
    ("thm:5.1", ``Nagamochi1992.theorem5_1),
+   ("thm:5.1, other form", ``Nagamochi1992.Programs.mincut_spec),
    ("cor:5.1", ``Nagamochi1992.corollary5_1),
    ("app:union", ``Nagamochi1992.iUnion_backEdges),
    ("app:nonempty", ``Nagamochi1992.one_le_ncard_backEdges),
    ("eq:A.4", ``Nagamochi1992.equationA_4),
    ("eq:A.5", ``Nagamochi1992.equationA_5),
-   ("lem:A", ``Nagamochi1992.lemmaA)]
+   ("lem:A", ``Nagamochi1992.lemmaA),
+   ("lem:A, other form", ``Nagamochi1992.lemmaA_of_connected)]
 
 /-- The theorems that Palomar's comparator checks (`theorem_names` of
 `palomar/Nagamochi1992/comparator.json`), as the Solution restates them. -/
@@ -237,9 +254,9 @@ meta def solutionResults : List Name :=
 /-- Lean's standard axioms. -/
 meta def standardAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
 
-/-- Whether `m` is a module of the libraries: under the root `Nagamochi1992` (`External/`, the paper's
-library and the Solution), but not the Challenge, or of a library that this repository requires
-beyond Mathlib and CSLib. -/
+/-- Whether `m` is a module of the libraries: under the root `Nagamochi1992` (`External/`, the
+paper's library and the Solution), but not the Challenge, or of a library that this repository
+requires beyond Mathlib and CSLib. -/
 meta def isLibraryModule (m : Name) : Bool :=
   m != `Nagamochi1992.Challenge &&
     [`Nagamochi1992, `NetworkScience, `NetSciGraphTheory, `CslibFrontier].any (·.isPrefixOf m)

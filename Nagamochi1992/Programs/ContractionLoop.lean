@@ -19,12 +19,6 @@ open Graph Program
 
 /-! ### The parts common to TESTEC and MINCUT -/
 
-/-- The rule of sequences, as an equality of postconditions. -/
-private theorem wp_seq_eq (P P' : Program) (Q : Memory → ℕ → Prop) :
-    wp (.seq P P') Q = wp P (wp P' Q) := by
-  ext s k
-  exact wp_seq
-
 /-- `record` marks the nodes of the input contracted into `wmin`, if `better` says so. -/
 private theorem record_spec (s : Memory) :
     Within record s (4 * s.nat "n" + 5) fun s' =>

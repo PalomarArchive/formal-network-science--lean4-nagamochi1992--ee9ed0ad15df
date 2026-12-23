@@ -6,9 +6,10 @@ public import Nagamochi1992.Machine.Loops
 /-! # The deletion of a best item from a hollow heap
 
 The parts `heapDestroy`, `heapLink` and `heapCollect` of the program `heapDeleteMax`, and its first
-loop, with their costs. The algorithm and its amortized analysis are those of Hansen, Kaplan, Tarjan
-and Zwick, *Hollow heaps*: a hollow root that is destroyed pays for itself and for its children, and
-a link is paid by the root that it removes.
+loop, with their costs. The destruction of hollow roots and the links are those of Hansen, Kaplan,
+Tarjan and Zwick, *Hollow heaps*, where they follow the removal of the best item. Here they precede
+it, and the node of that item stays, hollow, until the next deletion. A hollow root that is
+destroyed pays for itself and for its children, and a link is paid by the root that it removes.
 
 A cost is stated additively: if `D + c` steps are left before the program, then `D + c'` steps are
 left after it, where `c` and `c'` are the potentials before and after. -/
@@ -53,7 +54,7 @@ theorem heapDestroy_wp (hl : Chain (s.natArray "sib") (s.natArray "kid" (s.nat "
           intro hc'
           simp only [List.nodup_append, List.nodup_cons] at hnd
           exact hnd.1.2.1.1 hc'
-        have := chain_congr (next' := update (s₁.natArray "sib") c (s₁.nat "pend")) h₁
+        have := Chain.congr (next' := update (s₁.natArray "sib") c (s₁.nat "pend")) h₁
           fun i hi => update_of_ne (ne_of_mem_of_not_mem hi hcl) ..
         simpa [hc] using this
       · have hcl : c ∉ l₁.reverse ++ P := by
@@ -63,7 +64,7 @@ theorem heapDestroy_wp (hl : Chain (s.natArray "sib") (s.natArray "kid" (s.nat "
           obtain hc' | hc' := hc'
           · exact hnd.1.2.2 c hc' c (.inl rfl) rfl
           · exact hnd.2.2 c (.inr (.inl rfl)) c hc' rfl
-        have := chain_congr (next' := update (s₁.natArray "sib") c (s₁.nat "pend")) h₂
+        have := Chain.congr (next' := update (s₁.natArray "sib") c (s₁.nat "pend")) h₂
           fun i hi => update_of_ne (ne_of_mem_of_not_mem hi hcl) ..
         simpa [hc, Chain] using this
       · intro i hi
@@ -249,7 +250,7 @@ theorem heapCollect_wp (h : WorkIn B s L T ch [] Z H) (hT : ∀ t, t ∈ T ↔ t
       have hchain' : Chain (update (s₁.natArray "sib") z (s₁.nat "roots")) (z + 1) (z :: R) :=
         ⟨rfl, by
           rw [update_self]
-          exact chain_congr hchain fun i hi => update_of_ne (ne_of_mem_of_not_mem hi hzR) ..⟩
+          exact Chain.congr hchain fun i hi => update_of_ne (ne_of_mem_of_not_mem hi hzR) ..⟩
       have hsib' : ∀ c, c ∉ T →
           update (s₁.natArray "sib") z (s₁.nat "roots") c = s.natArray "sib" c := fun c hc => by
         rw [update_of_ne fun e : c = z => hc (e ▸ (hT z).2 hz), hsib c hc]

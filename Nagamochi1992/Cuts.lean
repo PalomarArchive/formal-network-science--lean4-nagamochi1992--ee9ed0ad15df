@@ -1,5 +1,6 @@
 module
 
+public import Nagamochi1992.Basic.Combinatorics.Graph.EdgeCut
 public import Nagamochi1992.Defs
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 
@@ -33,7 +34,8 @@ theorem joined_comm : Joined G x y ↔ Joined G y x := ⟨Joined.symm, Joined.sy
 
 theorem Joined.of_isLink (h : G.IsLink e x y) : Joined G x y := Relation.ReflTransGen.single ⟨e, h⟩
 
-/-- If the ends of every edge of `H` are connected in `G`, then so are all nodes connected in `H`. -/
+/-- If the ends of every edge of `H` are connected in `G`, then so are all nodes connected in `H`.
+-/
 theorem Joined.of_forall_isLink (h : Joined H x y)
     (hHG : ∀ e u v, H.IsLink e u v → Joined G u v) : Joined G x y := by
   induction h with
@@ -58,11 +60,6 @@ theorem Joined.mem_of_edgeCut_eq_empty (h : Joined G x y) (hX : G.edgeCut X = �
     obtain ⟨e, he⟩ := h
     by_contra hy
     exact (Set.eq_empty_iff_forall_notMem.1 hX e) (mem_edgeCut_iff.2 ⟨_, _, he, ih, hy⟩)
-
-theorem edgeCut_deleteEdges : (G.deleteEdges F).edgeCut X = G.edgeCut X \ F := by
-  ext e
-  simp only [mem_edgeCut_iff, deleteEdges_isLink, Set.mem_sdiff]
-  tauto
 
 /-- `F` separates `x` from `y` if and only if it contains the edges that leave some set of nodes
 that contains `x` and not `y`. -/

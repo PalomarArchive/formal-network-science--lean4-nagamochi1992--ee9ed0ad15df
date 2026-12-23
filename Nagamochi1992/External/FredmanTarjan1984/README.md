@@ -2,9 +2,10 @@
 
 Michael L. Fredman and Robert E. Tarjan, "Fibonacci heaps and their uses in improved network optimization
 algorithms", Journal of the ACM 34 (1987) 596–615, <https://doi.org/10.1145/28869.28874>. Reference [3] of
-the paper is the version of the conference FOCS 1984. The paper uses it on p. 61: on a heap of at most
-`|V|` nodes, INSERT, INCREASE and FINDMAX take constant amortized time, and DELETEMAX takes
-`O(log |V|)` amortized time.
+the paper is the version of the conference FOCS 1984. The paper uses its Theorem 1 on p. 61: at most `|V|`
+operations INSERT, FINDMAX and DELETEMAX and `|E|` operations INCREASE take `O(|E| + |V| log |V|)` time in
+all. This follows from a constant amortized time for INSERT, INCREASE and FINDMAX, and a logarithmic one for
+DELETEMAX.
 
 | Operation | Lean |
 | --- | --- |
@@ -22,10 +23,22 @@ of `B`. An execution of CAPFOREST makes a node for each INSERT and each INCREASE
 
 ## The argument
 
-The programs implement a structure other than the Fibonacci heap, with the same bounds: the hollow heap
-of Thomas Dueholm Hansen, Haim Kaplan, Robert E. Tarjan and Uri Zwick, "Hollow heaps", ACM Transactions on
-Algorithms 13 (2017) 42, <https://doi.org/10.1145/3093240>, in its version with several roots. An increase
-of a key moves the item to a new node and leaves a hollow node behind, which a later deletion destroys.
+The programs implement a structure other than the Fibonacci heap: the hollow heap of Thomas Dueholm
+Hansen, Haim Kaplan, Robert E. Tarjan and Uri Zwick, "Hollow heaps", ACM Transactions on Algorithms 13
+(2017) 42, <https://doi.org/10.1145/3093240>, in its version with several roots (read in the preprint,
+<https://arxiv.org/abs/1510.06535>). An increase of a key moves the item to a new node and leaves a hollow
+node behind. A deletion destroys the hollow nodes that are roots.
+
+The programs and their analysis differ from the source in these points:
+
+- No pointer to a best item is kept: FINDMAX is part of the deletion.
+- A deletion first destroys the hollow roots and links the others, then finds the best item, and leaves its
+  node hollow for the next deletion. In the source it removes the item first.
+- The potential counts the roots, the hollow nodes and the children of the hollow nodes. In the source it
+  counts the full nodes that are not children of full nodes, and the destruction of a node is paid by its
+  creation.
+- The ranks are bounded by counting the nodes of each rank. The source bounds the number of the descendants
+  of a node by its rank.
 
 | Module | Contents |
 | --- | --- |

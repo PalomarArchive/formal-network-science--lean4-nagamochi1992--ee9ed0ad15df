@@ -8,8 +8,8 @@ public import Nagamochi1992.Defs
 within its budget with a memory `s'` and a rest `k'` of the budget such that `Q s' k'`. A proof goes
 through a program backwards, by the rules `wp_skip`, `wp_setNat`, …, `wp_cond`, and `wp_loop` for a
 loop. The invariant of a loop speaks of the memory and of the budget: a bound `Φ s ≤ k` in it is an
-amortized analysis with the potential `Φ`. No other argument is needed for the termination of a loop,
-since each iteration takes a step.
+amortized analysis with the potential `Φ`. No other argument is needed for the termination of a
+loop, since each iteration takes a step.
 
 `wp_frame` adds to a postcondition that the registers and arrays that the text of the program does
 not write keep their values. -/
@@ -154,6 +154,12 @@ theorem wp_seq : wp (.seq P P') Q s k ↔ wp P (wp P' Q) s k := by
       exact ⟨_, _, h, by omega, _, _, h', by omega, by simpa [Nat.sub_sub] using hQ⟩
   · rintro ⟨t, s', h, ht, t', s'', h', ht', hQ⟩
     exact ⟨_, _, .seq h h', by omega, by simpa [Nat.sub_sub] using hQ⟩
+
+/-- The rule of sequences, as an equality of postconditions. -/
+theorem wp_seq_eq (P P' : Program) (Q : Memory → ℕ → Prop) :
+    wp (.seq P P') Q = wp P (wp P' Q) := by
+  ext s k
+  exact wp_seq
 
 theorem wp_cond : wp (.cond b P P') Q s k ↔
     1 ≤ k ∧ (b.Holds s → wp P Q s (k - 1)) ∧ (¬ b.Holds s → wp P' Q s (k - 1)) := by

@@ -61,9 +61,9 @@ theorem doublingRound_spec : ∃ C : ℕ, ∀ (s : Memory) (G : Graph ℕ ℕ) (
 
 /-- The doubling, with what comes before and after it, applied to the result of FOREST on a
 connected graph. With `B = p|V| + |V|² log |V|`, of the same order as `T|V|²`, the applications of
-TESTEC take the time `O(min {λ(G), T}|V|²)`. If `K ≤ T` and `λ(G_K) < K` for some `K` of the
-sequence, then `λ(G)` is found. Otherwise `T < λ(G)`, and MINCUT takes the time `O(|E| + B)`, which
-is `O(|E| + min {λ(G), T}|V|²)`. -/
+TESTEC take the time `O(min {λ(G), T}|V|²)`. If `λ(G_K) < K` for the last `K` of the sequence, then
+`λ(G)` is found. Otherwise `T < K ≤ λ(G)`, and MINCUT takes the time `O(|E| + B)`, which is
+`O(|E| + min {λ(G), T}|V|²)`. -/
 theorem doublingFast_spec : ∃ C : ℕ, ∀ (s : Memory) (G : Graph ℕ ℕ) (l : List ℕ) (q : ℕ → ℕ)
     (T : ℕ), IsMultigraph G → Connected G → HasForests s G l q → s.HoldsNetwork G (fun _ => 1) →
       s.nat "T" = T → 1 ≤ T →

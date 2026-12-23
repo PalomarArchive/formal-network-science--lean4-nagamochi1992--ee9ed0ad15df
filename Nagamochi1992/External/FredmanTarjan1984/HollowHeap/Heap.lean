@@ -60,7 +60,7 @@ theorem addNode (h : Heap B size roots Φ item loc sib kid rank slot key X κ L 
   chain := by
     refine ⟨rfl, ?_⟩
     rw [hsibn]
-    exact chain_congr h.chain fun t ht => hsib t ((h.mem_iff t).1 ht)
+    exact Chain.congr h.chain fun t ht => hsib t ((h.mem_iff t).1 ht)
   nodup := List.nodup_cons.2
     ⟨fun hs => h.size_notMem (h.trees.root_mem _ ((h.mem_iff _).1 hs)), h.nodup⟩
   mem_iff t := by rw [List.mem_cons, Finset.mem_insert, h.mem_iff]

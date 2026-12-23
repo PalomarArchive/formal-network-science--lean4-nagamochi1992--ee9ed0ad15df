@@ -5,11 +5,12 @@ public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 
 /-! # The ranks and the hollow nodes of a hollow heap
 
-The ranks of the nodes are at most logarithmic in the number of nodes (Hansen, Kaplan, Tarjan and
-Zwick, *Hollow heaps*). The proof counts the nodes of each rank: a node of rank `r + 1` and a node
-of rank `r + 2` both have a child of rank `r`, and different nodes have different children. Hence at
-least as many nodes have the rank `r` as have the rank `r + 1` or `r + 2`, and in particular at
-least twice as many as have the rank `r + 2`.
+The ranks of the nodes are at most logarithmic in the number of nodes. Hansen, Kaplan, Tarjan and
+Zwick, *Hollow heaps*, bound from below the number of the descendants of a node by its rank. The
+proof here counts the nodes of each rank: a node of rank `r + 1` and a node of rank `r + 2` both
+have a child of rank `r`, and different nodes have different children. Hence at least as many nodes
+have the rank `r` as have the rank `r + 1` or `r + 2`, and in particular at least twice as many as
+have the rank `r + 2`.
 
 The module also defines the part of the potential that the hollow nodes contribute. -/
 

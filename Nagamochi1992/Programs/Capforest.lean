@@ -120,11 +120,8 @@ variable {H : Graph ℕ ℕ} {s s' : Memory} {adj : ℕ → List ℕ}
 /-- The lists of the incident edges depend only on the arrays that represent them. -/
 private theorem HasLists.congr_arrays (h : HasLists s H adj)
     (ha : ∀ a ∈ ["hnext", "hhead", "hedge", "hto"], s'.natArray a = s.natArray a) :
-    HasLists s' H adj where
-  chain := by rw [ha "hnext" (by simp), ha "hhead" (by simp)]; exact h.chain
-  nodup := by rw [ha "hedge" (by simp)]; exact h.nodup
-  mem_iff := by rw [ha "hedge" (by simp), ha "hto" (by simp)]; exact h.mem_iff
-  sum_length_le := h.sum_length_le
+    HasLists s' H adj :=
+  h.congr (ha _ (by simp)) (ha _ (by simp)) (ha _ (by simp)) (ha _ (by simp))
 
 /-- The edges with an end in `p`: those that are scanned when the nodes of `p` are. -/
 private def touched (H : Graph ℕ ℕ) (p : List ℕ) : Set ℕ := {e | ∃ x ∈ p, ∃ y, H.IsLink e x y}
@@ -474,8 +471,8 @@ private theorem scanLoop_spec : ∃ C : ℕ, ∀ {H : Graph ℕ ℕ} {w : ℕ �
     rw [← h] at hx
     simpa using hx
 
-/-- `capforest` computes the labels of a scan of the current graph with the capacities `w`, in time
-`O(|E| + |V| log |V|)`. -/
+/-- **Section 5** (`sec5:capforest.time`), for the current graph. `capforest` computes the labels of
+a scan with the capacities `w`, in time `O(|E| + |V| log |V|)`. -/
 theorem capforest_spec : ∃ C : ℕ, ∀ (s : Memory) (H : Graph ℕ ℕ),
     IsNetwork H (s.realArray "w") → Current s H →
       Within capforest s (C * (E(H).ncard + V(H).ncard * Nat.log 2 V(H).ncard)) fun s' =>

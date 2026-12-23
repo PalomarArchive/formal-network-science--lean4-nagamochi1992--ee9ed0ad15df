@@ -48,7 +48,8 @@ theorem exists_edges_label (hG : IsMultigraph G) (h : IsScan G (fun _ => 1) l q)
 
 /-- **[8, Lemma 2.2]**. When the nodes of `p` are scanned, `E(y)` meets the sets `E_1, …, E_{r(y)}`
 and no others, for a node `y` not yet scanned: the edges between `y` and the nodes of `p` have the
-labels `1, 2, …, r(y)`, each once. -/
+labels `1, 2, …, r(y)`, each once. The source states this for the scanned nodes too, whose labels
+its procedure goes on to update; the procedure of the paper does not. -/
 theorem lemma2_2 (hG : IsMultigraph G) (h : IsScan G (fun _ => 1) l q) (hl : l = p ++ s)
     (hy : y ∈ s) :
     Set.BijOn q {e | ∃ x ∈ p, G.IsLink e x y} (Set.Icc 1 (backWeight G (fun _ => 1) p y)) := by
@@ -232,8 +233,9 @@ theorem isForestPartition_labelSet (hG : IsMultigraph G) (h : IsScan G (fun _ =>
     hi (he.2 ▸ label_mem_Icc hG h he.1)
   isMaximalSpanningForest _ hi := lemma2_5 hG h hi.1
 
-/-- **[8, Theorem 2.1]**, the sizes: `|E_i| ≤ |V| - 1`. When a node is added to those before it, at
-most one edge of `E_i` is added between them, and none with the first node. -/
+/-- **[8, Theorem 2.1]**, the sizes: `|E_i| ≤ |V| - 1`. The source has this bound because `(V, E_i)`
+is a forest. Here the edges are counted in the order of the scan: when a node is added to those
+before it, at most one edge of `E_i` is added between them, and none with the first node. -/
 theorem ncard_labelSet_le (hG : IsMultigraph G) (h : IsScan G (fun _ => 1) l q) (i : ℕ) :
     (labelSet G q i).ncard ≤ V(G).ncard - 1 := by
   classical
@@ -283,9 +285,9 @@ theorem ncard_labelSet_le (hG : IsMultigraph G) (h : IsScan G (fun _ => 1) l q) 
 
 /-! ### Edge-connectivity -/
 
-/-- **[8, Lemma 2.4 (a)]**, for the local edge-connectivity: the ends of an edge of `E_i` satisfy
-`λ(u, v; G_i) ≥ i`. The sets `E_1, …, E_i` each connect them, and fewer than `i` edges miss one of
-these sets. -/
+/-- The consequence of **[8, Lemma 2.4]**, both parts, for the local edge-connectivity: the ends of
+an edge of `E_i` satisfy `λ(u, v; G_i) ≥ i`. The sets `E_1, …, E_i` each connect them, and fewer
+than `i` edges miss one of these sets. -/
 theorem le_localConnectivity_label (hG : IsMultigraph G) (h : IsScan G (fun _ => 1) l q)
     (huv : G.IsLink e u v) :
     q e ≤ localConnectivity (prefixGraph G (labelSet G q) (q e)) u v := by
@@ -293,7 +295,8 @@ theorem le_localConnectivity_label (hG : IsMultigraph G) (h : IsScan G (fun _ =>
     rintro rfl
     exact hG.not_isLink_self e u huv
   refine le_localConnectivity_of_forall_joined hne fun F hF hcard => ?_
-  obtain ⟨j, hj, hje, hjF⟩ := exists_disjoint_of_ncard_lt (isForestPartition_labelSet hG h).disjoint
+  obtain ⟨j, hj, hje, hjF⟩ := Set.exists_disjoint_of_ncard_lt
+    (isForestPartition_labelSet hG h).disjoint
     ((hG.prefixGraph _ _).finite_edgeSet.subset hF) hcard
   exact (lemma2_4 hG h huv hj hje).prefixGraph_deleteEdges hj hje hjF
 

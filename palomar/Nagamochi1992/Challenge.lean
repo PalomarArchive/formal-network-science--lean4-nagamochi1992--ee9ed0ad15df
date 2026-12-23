@@ -23,31 +23,32 @@ real capacities, by graph searches and contractions of edges, without a maximum 
 theorems below are its main results, with `sorry` proofs.
 
 * A graph is a finite undirected multigraph without self-loops on at least two nodes: Mathlib's
-  `Graph α β`, with named edges, under the hypothesis `IsMultigraph G`. A network adds a positive real
-  capacity for each edge. `E(X)`, the edges between a set of nodes `X` and its complement, is
+  `Graph α β`, with named edges, under the hypothesis `IsMultigraph G`. A network adds a positive
+  real capacity for each edge. `E(X)`, the edges between a set of nodes `X` and its complement, is
   Mathlib's `G.edgeCut X`.
-* `equation2_1` and `maxFlow_eq_minCut` tie the definitions of edge-connectivity and of flow to known
-  facts: Eq. (2.1), and the max-flow min-cut theorem for two nodes of an undirected network.
+* `equation2_1` and `maxFlow_eq_minCut` tie the definitions of edge-connectivity and of flow to
+  known facts: Eq. (2.1), and the max-flow min-cut theorem for two nodes of an undirected network.
 * `lemma4_2`: `λ(G)` is the least of the minimum degrees of the graphs obtained from `G` by
   contracting, again and again, an edge chosen with the procedure FOREST.
 * `lemma5_1_1` and `lemma5_1_2` are Lemma 5.1, on the numbers `q(e)` that the procedure CAPFOREST
-  computes: some `q(e)` is at least the minimum capacity degree, and the maximum flow between the ends
-  of `e` is at least `q(e)`. The first supposes that the graph has an edge.
+  computes: some `q(e)` is at least the minimum capacity degree, and the maximum flow between the
+  ends of `e` is at least `q(e)`. The first supposes that the graph has an edge.
 * `lemma5_3` is the version of Lemma 4.2 for networks.
 * `theorem4_1`, `corollary4_1_1`, `corollary4_1_2`, `theorem5_1` and `corollary5_1` are the running
   times. A bound `O(f)` means: there are one program and one constant `C` such that, on every input,
   the program halts within `C · f` steps with the right output. The programs are those of a
   random-access machine with unit costs, defined below, whose memory outside the input is arbitrary.
-  It adds or subtracts only one from a natural number at a time, so that natural numbers remain of
-  logarithmic length, and it can only copy, add and compare real numbers. `log` is `Nat.log 2`, the
-  integer part of the binary logarithm, which is at least `1` for two nodes or more. Where the paper's
-  bound is `0` for a graph without edges, `f + 1` stands for `f`. `runs_unique` says that the machine
-  is deterministic.
+  It adds or subtracts only one from a natural number at a time, so that the natural numbers it
+  computes exceed those of the input by at most a constant times the number of steps. It can only
+  copy, add and compare real numbers, at unit cost whatever their size. `log` is `Nat.log 2`, the
+  integer part of the binary logarithm, which is at least `1` for two nodes or more. Where the
+  paper's bound is `0` for a graph without edges, `f + 1` stands for `f`. `runs_unique` says that
+  the machine is deterministic.
 * "Found by TESTEC" (Theorem 4.1) and "computed by MINCUT" (Theorem 5.1) mean that, on a connected
   graph, what the program returns is a conclusion of these procedures, `Testec` and `Mincut`. On a
-  disconnected graph they can meet a graph whose minimum degree is `0`, in which no edge can be chosen
-  for the contraction; the program then returns `0` and a cut without edges. MINCUT is applied, as in
-  the paper, to the network whose parallel edges are merged, `IsMerging`.
+  disconnected graph they can meet a graph whose minimum degree is `0`, in which no edge can be
+  chosen for the contraction; the program then returns `0` and a cut without edges. MINCUT is
+  applied, as in the paper, to the network whose parallel edges are merged, `IsMerging`.
 * `exists_isContractionSequence` and `exists_isNetworkContractionSequence` say that the sequences of
   Lemmas 4.2 and 5.3 exist for a connected graph.
 -/
@@ -324,9 +325,10 @@ end Procedures
 
 The running times are those of programs on a random-access machine with unit costs. Its memory has
 registers and arrays of natural numbers, which can be addresses, and registers and arrays of real
-numbers. A program can copy, compare, and address indirectly; on natural numbers it can only add
-or subtract one, so that a natural number grows by at most the size of an expression at each step
-and always fits in a machine word of logarithmic length; on real numbers it can only add. -/
+numbers. A program can copy, compare, and address indirectly. On natural numbers it can only add
+or subtract one, so that the numbers it computes exceed those of the input by at most a constant
+times the number of steps. On real numbers it can only add, at unit cost whatever their size, as the
+paper supposes for the capacities. -/
 
 /-- The memory of the machine. Registers and arrays have names. -/
 @[ext]
@@ -529,10 +531,10 @@ theorem lemma5_3 {α β : Type*} {G : Graph α β} {c : β → ℝ} (hN : IsNetw
     IsLeast ((fun j => minCapacityDegree (H j) c) '' Set.Icc 1 (V(G).ncard - 1)) (minCut G c) := by
   sorry
 
-/-- **Theorem 5.1**. A minimum cut `F` of a network `N = (G, c)` and its value `c(N)` can be computed
-by MINCUT in `O(|E| + p|V| + |V|² log |V|)` time, where `p` is the number of pairs of nodes between
-which `G` has an edge. The time is also `O(|E||V| + |V|² log |V|)`: the theorem says so for a simple
-graph, where `p = |E|`, and the abstract for every network. -/
+/-- **Theorem 5.1**. A minimum cut `F` of a network `N = (G, c)` and its value `c(N)` can be
+computed by MINCUT in `O(|E| + p|V| + |V|² log |V|)` time, where `p` is the number of pairs of nodes
+between which `G` has an edge. The time is also `O(|E||V| + |V|² log |V|)`: the theorem says so for
+a simple graph, where `p = |E|`, and the abstract for every network. -/
 theorem theorem5_1 : ∃ (P : Program) (C : ℕ), ∀ (G : Graph ℕ ℕ) (c : ℕ → ℝ), IsNetwork G c →
     ∀ s : Memory, s.HoldsNetwork G c → ∃ t s', Runs P s t s' ∧
       t ≤ C * (E(G).ncard + adjacentPairs G * V(G).ncard +

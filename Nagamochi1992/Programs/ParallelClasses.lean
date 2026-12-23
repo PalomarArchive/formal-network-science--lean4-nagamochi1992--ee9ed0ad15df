@@ -8,8 +8,10 @@ public import Nagamochi1992.Programs.Loading
 Lines 6 and 7 of FOREST and of CAPFOREST go through the unscanned edges of a node `x` neighbour by
 neighbour: for each node `y` adjacent to `x`, the edges of `E_xy`. The program `prepareClasses`
 makes the lists of the neighbours of the nodes, and the list of the edges of each nonempty set
-`E_xy`. It goes through the list of the edges incident to each node `x`; the array `seen` marks the
-neighbours of `x` that have been found, and `kept` gives their entries in the list of `x`. -/
+`E_xy`, as the paper remarks on p. 56. The programs `forest` and `capforest` do without these lists,
+since the order of the edges of `x` does not matter (`forest_iff_ungrouped`). It goes through the
+list of the edges incident to each node `x`; the array `seen` marks the neighbours of `x` that have
+been found, and `kept` gives their entries in the list of `x`. -/
 
 @[expose] public section
 

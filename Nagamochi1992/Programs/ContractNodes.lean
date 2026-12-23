@@ -98,22 +98,11 @@ namespace ContractedBy
 
 variable {rep rep' : ℕ → ℕ}
 
-/-- The edges that leave a set of nodes depend only on the nodes of the graph in this set. -/
-theorem edgeCut_inter_vertexSet (H : Graph ℕ ℕ) (X : Set ℕ) :
-    H.edgeCut {i | i ∈ V(H) ∧ i ∈ X} = H.edgeCut X := by
-  ext e
-  simp only [mem_edgeCut_iff, Set.mem_ofPred_eq]
-  constructor
-  · rintro ⟨u, v, h, hu, hv⟩
-    exact ⟨u, v, h, hu.2, fun hvX => hv ⟨h.right_mem, hvX⟩⟩
-  · rintro ⟨u, v, h, hu, hv⟩
-    exact ⟨u, v, h, ⟨h.left_mem, hu⟩, fun hvX => hv hvX.2⟩
-
 theorem refl (h : ∀ i ∈ V(H), rep i = i) : ContractedBy H rep H where
   mem i hi := (h i hi).symm ▸ hi
   surj i hi := ⟨i, hi, h i hi⟩
   edgeCut_eq X := by
-    rw [← edgeCut_inter_vertexSet H X]
+    rw [← edgeCut_vertexSet_inter H X]
     congr 1
     ext i
     exact and_congr_right fun hi => by rw [h i hi]

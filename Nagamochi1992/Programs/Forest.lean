@@ -133,14 +133,6 @@ theorem scanNode_spec {V U : Set ℕ} {M : ℕ} {L : ℕ → List ℕ} {s : Memo
 
 /-! ### The iterations of FOREST -/
 
-/-- The lists of incident edges depend only on the arrays that represent them. -/
-theorem HasLists.congr {s s' : Memory} {H : Graph ℕ ℕ} {adj : ℕ → List ℕ} (h : HasLists s H adj)
-    (h₁ : s'.natArray "hnext" = s.natArray "hnext") (h₂ : s'.natArray "hhead" = s.natArray "hhead")
-    (h₃ : s'.natArray "hedge" = s.natArray "hedge") (h₄ : s'.natArray "hto" = s.natArray "hto") :
-    HasLists s' H adj :=
-  ⟨by rw [h₁, h₂]; exact h.chain, by rw [h₃]; exact h.nodup, by rw [h₃, h₄]; exact h.mem_iff,
-    h.sum_length_le⟩
-
 /-- What the counter `c` of the nodes scanned with the label `0` says of the scanned nodes `p`: it
 is `0` before the first scan and positive after it, and it is at most `1` if and only if each node
 of `p` other than the first had a positive label. -/
@@ -386,13 +378,11 @@ theorem fillBuckets_spec {s : Memory} {N M : ℕ} (hN : s.nat "N" = N)
 /-- `wp_seq` for programs in sequence, whichever two are read first. -/
 private theorem wp_seq_assoc {P P' P'' : Program} {Q : Memory → ℕ → Prop} {s : Memory} {k : ℕ} :
     wp (P ;; P' ;; P'') Q s k ↔ wp (P ;; P') (wp P'' Q) s k := by
-  have h : wp (P' ;; P'') Q = wp P' (wp P'' Q) := by
-    funext s k
-    exact propext wp_seq
-  rw [wp_seq, wp_seq, h]
+  rw [wp_seq, wp_seq, wp_seq_eq]
 
-/-- `forest` computes the labels of a scan of the current graph with unit weights in time
-`O(|V| + |E|)`, and `comps` is at most `1` if and only if the graph is connected. -/
+/-- **Lemma 3.2** (`lem:3.2.time`), for the current graph. `forest` computes the labels of a scan
+with unit weights in time `O(|V| + |E|)`, and `comps` is at most `1` if and only if the graph is
+connected. -/
 theorem forest_spec : ∃ C : ℕ, ∀ (s : Memory) (H : Graph ℕ ℕ), IsMultigraph H → Current s H →
     Within forest s (C * (V(H).ncard + E(H).ncard)) fun s' =>
       (∃ l, IsScan H (fun _ => 1) l (s'.natArray "q")) ∧ (s'.nat "comps" ≤ 1 ↔ Connected H) := by

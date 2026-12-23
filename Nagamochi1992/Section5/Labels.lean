@@ -1,5 +1,6 @@
 module
 
+public import Nagamochi1992.Basic.Data.List.Basic
 public import Nagamochi1992.Section3.ScanLemmas
 
 /-! # The labels of a scan
@@ -46,24 +47,16 @@ theorem partialSums_iff [AddCommMonoid K] {w q : β → K} {b : K} {es : List β
 
 /-! ### The order of the nodes -/
 
-/-- In a list without repetitions, a node determines the nodes before it and those after it. -/
-theorem eq_and_eq_of_append_cons {l p s p' s' : List α} {x : α} (hl : l.Nodup)
-    (h : l = p ++ x :: s) (h' : l = p' ++ x :: s') : p = p' ∧ s = s' := by
-  rw [h, List.nodup_append, List.nodup_cons] at hl
-  have hx : x ∉ p := fun hx => hl.2.2 x hx x (by simp) rfl
-  have := (List.append_cons_inj_of_notMem hx hl.2.1.1).1 (h.symm.trans h')
-  exact ⟨this.1, this.2.2⟩
-
 /-- Only one of the ends of an edge is scanned before the other. -/
 theorem scan_order_unique {l p s p' s' : List α} {x y x' y' : α} {e : β} (hl : l.Nodup)
     (h : l = p ++ x :: s) (hy : y ∈ s) (h' : l = p' ++ x' :: s') (hy' : y' ∈ s')
     (he : G.IsLink e x y) (he' : G.IsLink e x' y') : p = p' ∧ x = x' ∧ s = s' ∧ y = y' := by
   rcases he.eq_and_eq_or_eq_and_eq he' with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-  · obtain ⟨hp, hs⟩ := eq_and_eq_of_append_cons hl h h'
+  · obtain ⟨hp, hs⟩ := hl.eq_and_eq_of_append_cons h h'
     exact ⟨hp, rfl, hs, rfl⟩
   · exfalso
     obtain ⟨s₁, s₂, rfl⟩ := List.append_of_mem hy
-    obtain ⟨-, rfl⟩ := eq_and_eq_of_append_cons (p := p ++ x :: s₁) (s := s₂) hl (by simp [h]) h'
+    obtain ⟨-, rfl⟩ := hl.eq_and_eq_of_append_cons (p := p ++ x :: s₁) (s := s₂) (by simp [h]) h'
     rw [h, List.nodup_append, List.nodup_cons] at hl
     exact hl.2.1.1 (by simp [hy'])
 
@@ -122,7 +115,7 @@ theorem IsScan.exists_same_order (hG : IsMultigraph G) (h : IsScan G w l q)
     · obtain ⟨p, s, hl, hy⟩ := hxy
       obtain ⟨es, hes⟩ := h.label p x s hl y hy
       refine ⟨es, fun p' s' hl' _ => ?_⟩
-      obtain ⟨rfl, rfl⟩ := eq_and_eq_of_append_cons h.nodup hl hl'
+      obtain ⟨rfl, rfl⟩ := h.nodup.eq_and_eq_of_append_cons hl hl'
       exact hes
     · exact ⟨[], fun p s hl hy => absurd ⟨p, s, hl, hy⟩ hxy⟩
   choose ES hES using hES
@@ -137,7 +130,7 @@ theorem IsScan.exists_same_order (hG : IsMultigraph G) (h : IsScan G w l q)
         fun p' x' s' hl' y' hy' es₁' es₂' hes' => ?_⟩
       have hxy' : G.IsLink e x' y' := ((hES x' y' p' s' hl' hy').2.1 e).1 (by simp [hes'])
       obtain ⟨rfl, rfl, rfl, rfl⟩ := scan_order_unique h.nodup hl hy hl' hy' hxy hxy'
-      obtain ⟨rfl, -⟩ := eq_and_eq_of_append_cons hnd hes hes'
+      obtain ⟨rfl, -⟩ := hnd.eq_and_eq_of_append_cons hes hes'
       rfl
     · exact ⟨0, fun _ => rfl, fun p x s hl y hy es₁ es₂ hes =>
         absurd ⟨p, x, s, hl, y, hy, es₁, es₂, hes⟩ he⟩

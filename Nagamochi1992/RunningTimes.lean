@@ -120,18 +120,18 @@ theorem theorem5_1 : ∃ (P : Program) (C : ℕ), ∀ (G : Graph ℕ ℕ) (c : �
   exact Nat.mul_le_mul_left C (by omega)
 
 /-- **Section 5** (`sec5:merge.time`). The merging of the parallel edges of a network "requires
-`O(|E|)` time". The bound here is `O(|V| + |E|)`, which is the same for a graph without isolated
-node. The array `F` marks the edges that remain, and `w` holds their capacities. -/
+`O(|E|)` time". The term `+ 1` is for a graph without edges. The array `F` marks the edges that
+remain, and `w` holds their capacities. -/
 theorem merge_time : ∃ (P : Program) (C : ℕ), ∀ (G : Graph ℕ ℕ) (c : ℕ → ℝ), IsNetwork G c →
     ∀ s : Memory, s.HoldsNetwork G c → ∃ t s', Runs P s t s' ∧
-      t ≤ C * (V(G).ncard + E(G).ncard) ∧
+      t ≤ C * (E(G).ncard + 1) ∧
         IsMerging G c (s'.markedEdges G) (s'.realArray "w") := by
-  obtain ⟨C, h⟩ := mergeEdges_markCurrent_spec
-  exact ⟨mergeEdges ;; markCurrent, C, fun G c hN s hs => h s G c hN hs⟩
+  obtain ⟨C, h⟩ := mergeParallel_markCurrent_spec
+  exact ⟨mergeParallel ;; markCurrent, C, fun G c hN s hs => h s G c hN hs⟩
 
-/-- **Section 5** (`sec5:integer.time`). For a network `N` with integer capacities, TESTEC applied
-to the multigraph `G(N)` finds `c(N)` in `O((∑ c(e))|V|)` time. The input is a copy `G'` of `G(N)`,
-whose edges are numbered by `ι`. -/
+/-- **Section 5** (`sec5:integer.time`). For a network `N` with integer capacities, the program of
+Theorem 4.1 for TESTEC, applied to the multigraph `G(N)`, finds `c(N)` in `O((∑ c(e))|V|)` time. The
+input is a copy `G'` of `G(N)`, whose edges are numbered by `ι`. -/
 theorem integer_time : ∃ (P : Program) (C : ℕ), ∀ (G : Graph ℕ ℕ) (c : ℕ → ℕ), IsMultigraph G →
     (∀ e ∈ E(G), 0 < c e) → ∀ (G' : Graph ℕ ℕ) (ι : ℕ → ℕ × ℕ), V(G') = V(G) →
       Set.BijOn ι E(G') E(expand G c) →

@@ -52,7 +52,7 @@ fig:3	figure	0
 fig:3.forest	figure	0
 fig:3.degree	figure	0
 fig:3.cut	figure	0
-thm:4.1.iterations	claim	0
+thm:4.1.iterations	claim	1
 thm:4.1	theorem	1	sec4:testec,thm:4.1.iterations,lem:3.2.time
 cor:4.1.1.reduction	claim	1	lem:3.3.1
 eq:4.8	equation	1
@@ -67,7 +67,8 @@ sec5:integer	claim	0
 sec5:integer.time	claim	1	thm:4.1,sec5:integer
 sec5:not-polynomial	claim	0
 sec5:line-6	claim	0
-# The three rows "heap" are [3, Theorem 1].
+# The three rows "heap" are [3, Theorem 1]. FINDMAX is part of heap:delete-max, which it precedes in
+# CAPFOREST.
 heap:insert	cited	0
 heap:increase	cited	0
 heap:delete-max	cited	0
@@ -77,21 +78,23 @@ lem:5.1.last	claim	1
 lem:5.1.1	lemma	1	lem:5.1.last
 lem:5.1.2.scaling	claim	1
 lem:5.1.2.flow	claim	0
-eq:5.6	equation	0
-lem:5.1.2	lemma	1	lem:3.3.3,sec5:partition,lem:5.1.2.scaling,lem:5.1.2.flow,sec5:max-flow-min-cut,lem:A,eq:5.6
-# Lemmas 5.2 and 5.3 "can also be directly extended" from Lemmas 4.1 (2), 4.1 (3) and 4.2: their
-# proofs are those of Section 4, with capacities in place of numbers of edges.
+eq:5.6	equation	1
+lem:5.1.2.connected	claim	0
+lem:5.1.2	lemma	1	lem:5.1.2.connected,lem:3.3.3,sec5:partition,lem:5.1.2.scaling,lem:5.1.2.flow,sec5:max-flow-min-cut,lem:A,eq:5.6
+# "Using Lemma 5.1 in place of Lemma 3.3 (2) and 3.3 (3)", Lemmas 5.2 and 5.3 "can also be directly
+# extended" from Lemmas 4.1 (2), 4.1 (3) and 4.2: their proofs are those of Section 4, with capacities
+# in place of numbers of edges. (5.6) is derived from (5.4) and (5.5), which are its hypotheses.
 lem:5.2.1	lemma	1
 lem:5.2.2	lemma	1	lem:5.2.1
 lem:5.3	lemma	1	lem:5.2.1,lem:5.2.2
-sec5:mincut	claim	1	lem:5.1.2,lem:5.3
+sec5:mincut	claim	1	lem:5.1.1,lem:5.1.2,lem:5.2.1,lem:5.2.2,lem:5.3
 sec5:merge	claim	0
 sec5:merge.time	claim	0
 thm:5.1	theorem	1	sec5:merge,sec5:merge.time,sec5:capforest.time,sec5:mincut
 cor:5.1	corollary	1	cor:4.1.1,thm:5.1
 # Appendix (p. 65). (A.3) is the choice of c', a definition here.
 app:union	claim	0
-app:nonempty	claim	0
+app:nonempty	claim	1
 eq:A.4	equation	1
 eq:A.5	equation	1
-lem:A	lemma	1	eq:A.4,eq:A.5
+lem:A	lemma	1	app:nonempty,eq:A.4,eq:A.5

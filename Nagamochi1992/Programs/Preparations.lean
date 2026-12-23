@@ -271,7 +271,7 @@ private theorem loadClass_within (l : List ℕ) (s : Memory)
     rintro s' k' ⟨hmap, hab⟩ - -
     simp only [Memory.nat_setNat, Memory.nat_setNatArray, Memory.natArray_setNat,
       Memory.natArray_setNatArray, hc] at hmap hab
-    simp only [String.reduceEq, ite_true, ite_false, Nat.add_sub_cancel, map_range_update]
+    simp only [String.reduceEq, ite_true, ite_false, Nat.add_sub_cancel, List.map_range_succ_update]
       at hmap hab
     refine ⟨by simpa using hmap, fun i => ⟨fun hi => ?_, fun hi => ?_⟩⟩
     · rcases List.mem_cons.1 hi with rfl | hi
@@ -402,7 +402,7 @@ theorem loadPrefix_spec : ∃ C : ℕ, ∀ (s : Memory) (G : Graph ℕ ℕ) (l :
         · rintro ⟨⟨j, -, hj, -, rfl⟩, he⟩
           have := hq e he
           exact ⟨he, by omega⟩
-      refine ⟨?_, bijOn_of_map_range hL hLnd hmemE, fun e he => ?_⟩
+      refine ⟨?_, List.bijOn_of_map_range hL hLnd hmemE, fun e he => ?_⟩
       · rw [vertexSet_prefixGraph, h.vertexSet_eq, hN', hnode']
         exact (Set.bijOn_id _).congr fun i hi => (hnode i hi).symm
       · have heL := (hmemE e).2 he

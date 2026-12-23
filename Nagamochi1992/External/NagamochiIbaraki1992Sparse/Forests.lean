@@ -1,5 +1,6 @@
 module
 
+public import Nagamochi1992.Basic.Data.Set.Card
 public import Nagamochi1992.Cuts
 public import Mathlib.Data.ZMod.Basic
 
@@ -83,26 +84,6 @@ theorem Joined.prefixGraph_deleteEdges (h : Joined (G.restrict (E j)) u v) (hj :
   rw [deleteEdges_isLink, prefixGraph_isLink]
   exact ⟨⟨⟨j, hj, hji, he.1⟩, he.2⟩, Set.disjoint_left.1 hF he.1⟩
 
-/-- Among `i` disjoint sets, one has no element in a set `F` of fewer than `i` elements. -/
-theorem exists_disjoint_of_ncard_lt (hE : Pairwise fun i j => Disjoint (E i) (E j))
-    (hF : F.Finite) (h : F.ncard < i) : ∃ j, 1 ≤ j ∧ j ≤ i ∧ Disjoint (E j) F := by
-  by_contra! hne
-  have hne : ∀ j, ∃ e, j ∈ Set.Icc 1 i → e ∈ E j ∧ e ∈ F := by
-    intro j
-    by_cases hj : j ∈ Set.Icc 1 i
-    · obtain ⟨e, he⟩ := Set.not_disjoint_iff.1 (hne j hj.1 hj.2)
-      exact ⟨e, fun _ => he⟩
-    · have hi : 1 ≤ i := by omega
-      obtain ⟨e, -⟩ := Set.not_disjoint_iff.1 (hne 1 le_rfl hi)
-      exact ⟨e, fun h => absurd h hj⟩
-  choose f hf using hne
-  have hle : (Set.Icc 1 i).ncard ≤ F.ncard := by
-    refine Set.ncard_le_ncard_of_injOn f (fun j hj => (hf j hj).2) (fun j hj j' hj' h => ?_) hF
-    by_contra hjj'
-    exact Set.disjoint_left.1 (hE hjj') (hf j hj).1 (h ▸ (hf j' hj').1)
-  rw [Set.ncard_eq_toFinset_card', Set.toFinset_Icc, Nat.card_Icc] at hle
-  omega
-
 end PrefixGraph
 
 /-! ### Bounds on the local edge-connectivity -/
@@ -151,11 +132,11 @@ so that the forest is the last one. Here, since `|W| < i`, some `E_j` with `j �
 `W`. Each edge of `G - W` is in `G_i - W`, or in a later set than `E_j`, and then `E_j` connects its
 ends. Hence `G_i - W` connects `x` and `y`, as `G - W` does. -/
 theorem lemma2_1 (hG : IsMultigraph G) {E : ℕ → Set β} (hE : IsForestPartition G E) (i : ℕ)
-    {x y : α} (_hx : x ∈ V(G)) (_hy : y ∈ V(G)) (hxy : x ≠ y) :
+    {x y : α} (hxy : x ≠ y) :
     min (localConnectivity G x y) i ≤ localConnectivity (prefixGraph G E i) x y := by
   refine le_localConnectivity_of_forall_joined hxy fun W hW hcard => ?_
   have hWG : W ⊆ E(G) := hW.trans prefixGraph_le.edgeSet_mono
-  obtain ⟨j, hj, hji, hjW⟩ := exists_disjoint_of_ncard_lt hE.disjoint
+  obtain ⟨j, hj, hji, hjW⟩ := Set.exists_disjoint_of_ncard_lt hE.disjoint
     (hG.finite_edgeSet.subset hWG) (hcard.trans_le (min_le_right _ _))
   have hG' := joined_deleteEdges_of_ncard_lt hWG (hcard.trans_le (min_le_left _ _))
   refine hG'.of_forall_isLink fun e u v he => ?_

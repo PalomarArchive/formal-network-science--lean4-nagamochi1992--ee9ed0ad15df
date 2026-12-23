@@ -59,11 +59,10 @@ theorem isMultigraph_contract (hG : IsMultigraph G) (h3 : 3 ≤ V(G).ncard) {x y
     IsMultigraph (contract G x y) ∧ V(contract G x y).ncard = V(G).ncard - 1 :=
   ⟨isMultigraph_contract_of_three_le hG h3 hx hy hxy, ncard_vertexSet_contract hx hy hxy⟩
 
-set_option linter.unusedVariables false in
 /-- **Lemma 4.1 (1)** (`lem:4.1.1`). If `G/{x, y} - F` is disconnected, where `F` is a subset of the
 edges of `G/{x, y}`, then `G - F` is disconnected. -/
-theorem lemma4_1_1 (hG : IsMultigraph G) (h3 : 3 ≤ V(G).ncard) {x y : α} (hx : x ∈ V(G))
-    (hy : y ∈ V(G)) (hxy : x ≠ y) {F : Set β} (hF : F ⊆ E(contract G x y))
+theorem lemma4_1_1 {x y : α} (hx : x ∈ V(G)) (hxy : x ≠ y) {F : Set β}
+    (hF : F ⊆ E(contract G x y))
     (h : ¬ Connected ((contract G x y).deleteEdges F)) : ¬ Connected (G.deleteEdges F) :=
   (isCut_of_contract hx hxy ⟨hF, h⟩).2
 
@@ -73,7 +72,7 @@ theorem lemma4_1_2 (hG : IsMultigraph G) (h3 : 3 ≤ V(G).ncard) {x y : α} (hx 
   rw [← isEdgeConnected_iff_le (isMultigraph_contract hG h3 hx hy hxy).1]
   intro F hF hlt
   by_contra hc
-  exact lemma4_1_1 hG h3 hx hy hxy hF hc
+  exact lemma4_1_1 hx hxy hF hc
     ((isEdgeConnected_iff_le hG).2 le_rfl F (hF.trans edgeSet_contract_subset) hlt)
 
 /-- **Lemma 4.1 (3)** (`lem:4.1.3`). If `λ(x, y; G) ≥ k`, then `λ(G) ≥ k` if and only if
@@ -140,8 +139,8 @@ theorem IsContractionSequence.cons (hG : IsMultigraph G) {l : List α} {E : ℕ 
       have h := hH.contract i (by omega) (by omega)
       rwa [ite_eq_right (by omega), ite_eq_right (by omega)]
 
-/-- A connected graph has such a sequence. In a disconnected graph the construction stops at a graph
-`G^j` with `δ(G^j) = 0`, for which there is no set `E^j_{δ(G^j)}`. -/
+/-- A connected graph has such a sequence. In a disconnected graph with at least three nodes the
+construction stops at a graph `G^j` with `δ(G^j) = 0`, for which there is no set `E^j_{δ(G^j)}`. -/
 theorem exists_isContractionSequence (hG : IsMultigraph G) (hc : Connected G) :
     ∃ H, IsContractionSequence G H := by
   obtain ⟨n, hn⟩ : ∃ n, V(G).ncard = n + 2 := ⟨V(G).ncard - 2, by have := hG.two_le_ncard; omega⟩
@@ -246,8 +245,8 @@ theorem isCut_of_isCut (hG : IsMultigraph G) (hH : IsContractionSequence G H) {j
     obtain ⟨hGj, hVj⟩ := hH.isMultigraph hG hj (by omega)
     obtain ⟨l, E, e, u, v, -, huv, -, h⟩ := hH.contract j hj hjV
     rw [h] at hF
-    exact ih (by omega) ⟨hF.1.trans edgeSet_contract_subset, lemma4_1_1 hGj (by omega)
-      huv.left_mem huv.right_mem (hGj.ne_of_isLink huv) hF.1 hF.2⟩
+    exact ih (by omega) ⟨hF.1.trans edgeSet_contract_subset, lemma4_1_1 huv.left_mem
+      (hGj.ne_of_isLink huv) hF.1 hF.2⟩
 
 end IsContractionSequence
 

@@ -3,7 +3,10 @@ module
 public import Nagamochi1992.Programs.Lists
 public import Nagamochi1992.Programs.Loading
 
-/-! # The merging of parallel edges -/
+/-! # The merging of parallel edges
+
+`mergeParallel` merges the parallel edges in time `O(|E| + 1)`: it reaches the nodes through the
+edges only. `mergeEdges` also loads the nodes, and leaves the merged graph as the current graph. -/
 
 @[expose] public section
 
@@ -11,448 +14,488 @@ namespace Nagamochi1992.Programs
 
 open Graph
 
-variable {s : Memory} {G : Graph ℕ ℕ}
+variable {s : Memory} {G : Graph ℕ ℕ} {a b : ℕ → ℕ} {c : ℕ → ℝ} {m : ℕ}
 
-/-! ### A loop with a cost for each iteration -/
+/-! ### The edges kept -/
 
-private theorem sum_map_range_mono (f : ℕ → ℕ) {i j : ℕ} (h : i ≤ j) :
-    ((List.range i).map f).sum ≤ ((List.range j).map f).sum := by
-  induction j, h using Nat.le_induction with
-  | base => exact le_rfl
-  | succ j _ ih => rw [List.sum_range_succ]; omega
-
-/-- The loop `for i < n` whose iteration `j` takes at most `f j` steps. -/
-private theorem within_forLt_sum {P : Program} {i n : String} {N : ℕ} (f : ℕ → ℕ)
-    (I : ℕ → Memory → Prop) (hin : n ≠ i) (hn : s.nat n = N) (start : I 0 (s.setNat i 0))
-    (step : ∀ j s, j < N → s.nat i = j → s.nat n = N → I j s →
-      Within P s (f j) fun s' => s'.nat i = j ∧ s'.nat n = N ∧ I (j + 1) (s'.setNat i (j + 1))) :
-    Within (.forLt i n P) s (((List.range N).map f).sum + 2 * N + 2) fun s' => I N s' := by
-  apply Within.of_wp
-  refine wp_forLt (fun j s k => I j s ∧ ((List.range N).map f).sum + 2 * N + 1 ≤
-    k + ((List.range j).map f).sum + 2 * j) hin hn ⟨by omega, start, by simp⟩ ?_ ?_
-  · rintro j s k hj hi hn ⟨hI, hk⟩
-    have hle := sum_map_range_mono f hj
-    rw [List.sum_range_succ] at hle
-    refine ⟨by omega, (step j s hj hi hn hI).wp (by omega) ?_⟩
-    rintro s' k' ⟨hi', hn', hI'⟩ - hk'
-    refine ⟨hi', hn', by omega, hI', ?_⟩
-    rw [List.sum_range_succ]
-    omega
-  · rintro s k hi hn ⟨hI, hk⟩
-    exact ⟨by omega, hI⟩
-
-private theorem isLink_congr {e e' a b x y : ℕ} (h : G.IsLink e a b) (h' : G.IsLink e x y) :
-    G.IsLink e' a b ↔ G.IsLink e' x y := by
-  rcases h.eq_and_eq_or_eq_and_eq h' with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-  · rfl
-  · exact ⟨fun h => h.symm, fun h => h.symm⟩
-
-/-- What `mergeEdges` has computed when it goes through the list of the node `x`: `P` is the set of
-the edges read, each at its smaller end, which is at most `x`, and `L` the list of the edges kept,
-one of each set of parallel edges in `P`, with the sum of their capacities in `w`. The neighbours
-`y > x` of `x` by an edge of `P` are those with `seen y = x + 1`, and `kept y` is then the edge kept
-between `x` and `y`. -/
-private structure MergeState (G : Graph ℕ ℕ) (c : ℕ → ℝ) (x : ℕ) (P : Set ℕ) (L : List ℕ)
+/-- What the merging has computed when the edges of `P` are read. The edges are the numbers below
+`m`, and `e` has the ends `a e < b e`, so that parallel edges have the same `a` and the same `b`.
+`L` is the list of the edges kept, one of each set of parallel edges in `P`, with the sum of their
+capacities in `w`. The mark `seen y = x + 1` says that `kept y` is the edge kept between `x` and
+`y`. -/
+private structure MergeState (a b : ℕ → ℕ) (c : ℕ → ℝ) (m : ℕ) (P : Set ℕ) (L : List ℕ)
     (w : ℕ → ℝ) (seen kept : ℕ → ℕ) : Prop where
   nodup : L.Nodup
   mem : ∀ e ∈ L, e ∈ P
-  exists_isLink : ∀ e ∈ P, ∃ a b, G.IsLink e a b ∧ a < b ∧ a ≤ x
-  exists_mem : ∀ e ∈ P, ∀ a b, G.IsLink e a b → ∃ e' ∈ L, G.IsLink e' a b
-  unique : ∀ e ∈ L, ∀ e' ∈ L, ∀ a b, G.IsLink e a b → G.IsLink e' a b → e = e'
-  capacity_eq : ∀ e ∈ L, ∀ a b, G.IsLink e a b →
-    w e = capacity c {e' | e' ∈ P ∧ G.IsLink e' a b}
-  seen_le : ∀ y ∈ V(G), seen y ≤ x + 1
-  kept_spec : ∀ y ∈ V(G), seen y = x + 1 → kept y ∈ L ∧ G.IsLink (kept y) x y
-  seen_eq : ∀ e ∈ L, ∀ y, x < y → G.IsLink e x y → seen y = x + 1
+  exists_mem : ∀ e ∈ P, ∃ e' ∈ L, a e' = a e ∧ b e' = b e
+  unique : ∀ e ∈ L, ∀ e' ∈ L, a e = a e' → b e = b e' → e = e'
+  capacity_eq : ∀ e ∈ L, w e = capacity c {i | i ∈ P ∧ a i = a e ∧ b i = b e}
+  kept_spec : ∀ e < m, ∀ x, seen (b e) = x + 1 →
+    kept (b e) ∈ L ∧ a (kept (b e)) = x ∧ b (kept (b e)) = b e
 
 namespace MergeState
 
-variable {c w : ℕ → ℝ} {x y e : ℕ} {P : Set ℕ} {L : List ℕ} {seen kept : ℕ → ℕ}
+variable {w : ℕ → ℝ} {e : ℕ} {P : Set ℕ} {L : List ℕ} {seen kept : ℕ → ℕ}
 
 /-- Nothing is read. -/
-private theorem start (h : ∀ y ∈ V(G), seen y = 0) : MergeState G c 0 ∅ [] w seen kept where
+private theorem start (h : ∀ e < m, seen (b e) = 0) : MergeState a b c m ∅ [] w seen kept where
   nodup := .nil
   mem := by simp
-  exists_isLink := by simp
   exists_mem := by simp
   unique := by simp
   capacity_eq := by simp
-  seen_le y hy := by simp [h y hy]
-  kept_spec y hy h' := by simp [h y hy] at h'
-  seen_eq := by simp
+  kept_spec e he x hx := by simp [h e he] at hx
 
-/-- The list of the next node begins. -/
-private theorem next (h : MergeState G c x P L w seen kept) :
-    MergeState G c (x + 1) P L w seen kept where
-  nodup := h.nodup
-  mem := h.mem
-  exists_isLink e he := by
-    obtain ⟨a, b, hab, hlt, hle⟩ := h.exists_isLink e he
-    exact ⟨a, b, hab, hlt, by omega⟩
-  exists_mem := h.exists_mem
-  unique := h.unique
-  capacity_eq := h.capacity_eq
-  seen_le y hy := (h.seen_le y hy).trans (by omega)
-  kept_spec y hy h' := by have := h.seen_le y hy; omega
-  seen_eq e he y hy hl := by
-    obtain ⟨a, b, hab, hlt, hle⟩ := h.exists_isLink e (h.mem e he)
-    rcases hab.eq_and_eq_or_eq_and_eq hl with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> omega
+/-- The edges of `P` parallel to `e'` when an edge `e` that is not parallel to it is read. -/
+private theorem parallel_insert {e' : ℕ} (h : ¬ (a e = a e' ∧ b e = b e')) :
+    {i | i ∈ insert e P ∧ a i = a e' ∧ b i = b e'} = {i | i ∈ P ∧ a i = a e' ∧ b i = b e'} := by
+  ext i
+  simp only [Set.mem_ofPred_eq, Set.mem_insert_iff]
+  refine ⟨?_, fun hi => ⟨.inr hi.1, hi.2⟩⟩
+  rintro ⟨rfl | hi, hi'⟩
+  exacts [absurd hi' h, ⟨hi, hi'⟩]
 
-/-- An edge to a neighbour already met is read: its capacity is added to that of the edge kept. -/
-private theorem read_seen (hG : IsMultigraph G) (h : MergeState G c x P L w seen kept)
-    (he : G.IsLink e x y) (hxy : x < y) (heP : e ∉ P) (hy : seen y = x + 1) :
-    MergeState G c x (insert e P) L (Function.update w (kept y) (w (kept y) + c e)) seen kept := by
-  obtain ⟨hkL, hk⟩ := h.kept_spec y he.right_mem hy
-  have hfin : ∀ a b, {e' | e' ∈ P ∧ G.IsLink e' a b}.Finite := fun a b =>
-    hG.finite_edgeSet.subset fun e' he' => he'.2.edge_mem
-  have hnot : ∀ a b, e ∉ {e' | e' ∈ P ∧ G.IsLink e' a b} := fun a b hi => heP hi.1
-  refine ⟨h.nodup, fun e' he' => .inr (h.mem e' he'), ?_, ?_, h.unique, ?_, h.seen_le, h.kept_spec,
-    h.seen_eq⟩
+/-- An edge parallel to an edge kept is read: its capacity is added to that of the edge kept. -/
+private theorem read_seen (h : MergeState a b c m P L w seen kept) (hP : P.Finite) (he : e < m)
+    (heP : e ∉ P) (hs : seen (b e) = a e + 1) :
+    MergeState a b c m (insert e P) L
+      (Function.update w (kept (b e)) (w (kept (b e)) + c e)) seen kept := by
+  obtain ⟨hkL, hka, hkb⟩ := h.kept_spec e he _ hs
+  refine ⟨h.nodup, fun e' he' => .inr (h.mem e' he'), ?_, h.unique, fun e' he' => ?_, h.kept_spec⟩
   · rintro e' (rfl | he')
-    · exact ⟨x, y, he, hxy, le_rfl⟩
-    · exact h.exists_isLink e' he'
-  · rintro e' (rfl | he') a b hab
-    · exact ⟨kept y, hkL, (isLink_congr hab he).2 hk⟩
-    · exact h.exists_mem e' he' a b hab
-  · intro e' he' a b hab
-    by_cases heq : e' = kept y
+    exacts [⟨_, hkL, hka, hkb⟩, h.exists_mem e' he']
+  · by_cases heq : e' = kept (b e)
     · subst heq
-      have hset : {e' | e' ∈ insert e P ∧ G.IsLink e' a b} =
-          insert e {e' | e' ∈ P ∧ G.IsLink e' a b} := by
+      have hset : {i | i ∈ insert e P ∧ a i = a (kept (b e)) ∧ b i = b (kept (b e))} =
+          insert e {i | i ∈ P ∧ a i = a (kept (b e)) ∧ b i = b (kept (b e))} := by
         ext i
         simp only [Set.mem_ofPred_eq, Set.mem_insert_iff]
         constructor
         · rintro ⟨rfl | hi, hi'⟩
-          · exact .inl rfl
-          · exact .inr ⟨hi, hi'⟩
+          exacts [.inl rfl, .inr ⟨hi, hi'⟩]
         · rintro (rfl | ⟨hi, hi'⟩)
-          · exact ⟨.inl rfl, (isLink_congr hab hk).2 he⟩
-          · exact ⟨.inr hi, hi'⟩
-      rw [Function.update_self, hset, h.capacity_eq _ he' a b hab, capacity, capacity,
-        finsum_mem_insert _ (hnot a b) (hfin a b), add_comm]
-    · have hset : {e' | e' ∈ insert e P ∧ G.IsLink e' a b} =
-          {e' | e' ∈ P ∧ G.IsLink e' a b} := by
-        ext i
-        simp only [Set.mem_ofPred_eq, Set.mem_insert_iff]
-        refine ⟨?_, fun hi => ⟨.inr hi.1, hi.2⟩⟩
-        rintro ⟨rfl | hi, hi'⟩
-        · exact absurd (h.unique e' he' _ hkL a b hab ((isLink_congr hi' he).2 hk)) heq
-        · exact ⟨hi, hi'⟩
-      rw [Function.update_of_ne heq, hset, h.capacity_eq _ he' a b hab]
+          exacts [⟨.inl rfl, hka.symm, hkb.symm⟩, ⟨.inr hi, hi'⟩]
+      have hnot : e ∉ {i | i ∈ P ∧ a i = a (kept (b e)) ∧ b i = b (kept (b e))} :=
+        fun hi => heP hi.1
+      rw [Function.update_self, hset, h.capacity_eq _ he', capacity, capacity,
+        finsum_mem_insert _ hnot (hP.subset fun _ hi => hi.1), add_comm]
+    · rw [Function.update_of_ne heq, parallel_insert, h.capacity_eq _ he']
+      exact fun h' => heq (h.unique e' he' _ hkL (h'.1.symm.trans hka.symm)
+        (h'.2.symm.trans hkb.symm))
 
-/-- An edge to a neighbour not met yet is read: it is kept. -/
-private theorem read_new (h : MergeState G c x P L w seen kept)
-    (he : G.IsLink e x y) (hxy : x < y) (heP : e ∉ P) (hy : seen y ≠ x + 1) :
-    MergeState G c x (insert e P) (L ++ [e]) (Function.update w e (c e))
-      (Function.update seen y (x + 1)) (Function.update kept y e) := by
-  have hnot : ∀ e' ∈ P, ¬ G.IsLink e' x y := fun e' he' hl => by
-    obtain ⟨e₁, he₁, hl₁⟩ := h.exists_mem e' he' x y hl
-    exact hy (h.seen_eq e₁ he₁ y hxy hl₁)
-  have hnot' : ∀ e' ∈ P, ∀ a b, G.IsLink e' a b → ¬ G.IsLink e a b := fun e' he' a b hab hl =>
-    hnot e' he' ((isLink_congr hl he).1 hab)
+/-- An edge parallel to no edge kept is read: it is kept. -/
+private theorem read_new (h : MergeState a b c m P L w seen kept) (heP : e ∉ P)
+    (hnew : ∀ e' ∈ L, a e' = a e → b e' ≠ b e) :
+    MergeState a b c m (insert e P) (L ++ [e]) (Function.update w e (c e))
+      (Function.update seen (b e) (a e + 1)) (Function.update kept (b e) e) := by
+  have hnot : ∀ i ∈ P, ¬ (a i = a e ∧ b i = b e) := fun i hi h' => by
+    obtain ⟨e', he', ha, hb⟩ := h.exists_mem i hi
+    exact hnew e' he' (ha.trans h'.1) (hb.trans h'.2)
   have heL : e ∉ L := fun h' => heP (h.mem e h')
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, fun z hz => ?_, fun z hz hsz => ?_, fun e' he' z hz hl => ?_⟩
-  · exact List.nodup_append.2 ⟨h.nodup, by simp, by
-      rintro a ha b hb rfl; exact heL (List.mem_singleton.1 hb ▸ ha)⟩
-  · intro e' he'
-    rcases List.mem_append.1 he' with he' | he'
-    · exact .inr (h.mem e' he')
-    · exact .inl (List.mem_singleton.1 he')
+  refine ⟨List.nodup_append.2 ⟨h.nodup, by simp, ?_⟩, fun e' he' => ?_, ?_, ?_, fun e' he' => ?_,
+    fun e' he' x hx => ?_⟩
+  · rintro i hi j hj rfl
+    exact heL (List.mem_singleton.1 hj ▸ hi)
+  · rcases List.mem_append.1 he' with he' | he'
+    exacts [.inr (h.mem e' he'), .inl (List.mem_singleton.1 he')]
   · rintro e' (rfl | he')
-    · exact ⟨x, y, he, hxy, le_rfl⟩
-    · exact h.exists_isLink e' he'
-  · rintro e' (rfl | he') a b hab
-    · exact ⟨e', by simp, hab⟩
-    · obtain ⟨e₁, he₁, hl₁⟩ := h.exists_mem e' he' a b hab
-      exact ⟨e₁, List.mem_append_left _ he₁, hl₁⟩
-  · intro e₁ he₁ e₂ he₂ a b h₁ h₂
-    simp only [List.mem_append, List.mem_singleton] at he₁ he₂
-    rcases he₁ with he₁ | rfl <;> rcases he₂ with he₂ | rfl
-    · exact h.unique e₁ he₁ e₂ he₂ a b h₁ h₂
-    · exact absurd h₂ (hnot' e₁ (h.mem _ he₁) a b h₁)
-    · exact absurd h₁ (hnot' e₂ (h.mem _ he₂) a b h₂)
+    · exact ⟨e', by simp, rfl, rfl⟩
+    · obtain ⟨i, hi, hi'⟩ := h.exists_mem e' he'
+      exact ⟨i, List.mem_append_left _ hi, hi'⟩
+  · intro i hi j hj ha hb
+    simp only [List.mem_append, List.mem_singleton] at hi hj
+    rcases hi with hi | rfl <;> rcases hj with hj | rfl
+    · exact h.unique i hi j hj ha hb
+    · exact absurd ⟨ha, hb⟩ (hnot i (h.mem i hi))
+    · exact absurd ⟨ha.symm, hb.symm⟩ (hnot j (h.mem j hj))
     · rfl
-  · intro e' he₁ a b hab
-    rcases List.mem_append.1 he₁ with he' | he'
-    · have hne : e' ≠ e := fun h' => heL (h' ▸ he')
-      have hset : {e' | e' ∈ insert e P ∧ G.IsLink e' a b} =
-          {e' | e' ∈ P ∧ G.IsLink e' a b} := by
-        ext i
-        simp only [Set.mem_ofPred_eq, Set.mem_insert_iff]
-        refine ⟨?_, fun hi => ⟨.inr hi.1, hi.2⟩⟩
-        rintro ⟨rfl | hi, hi'⟩
-        · exact absurd hi' (hnot' e' (h.mem _ he') a b hab)
-        · exact ⟨hi, hi'⟩
-      rw [Function.update_of_ne hne, hset, h.capacity_eq _ he' a b hab]
+  · rcases List.mem_append.1 he' with he' | he'
+    · rw [Function.update_of_ne (ne_of_mem_of_not_mem he' heL), parallel_insert,
+        h.capacity_eq _ he']
+      exact fun h' => hnot e' (h.mem e' he') ⟨h'.1.symm, h'.2.symm⟩
     · obtain rfl := List.mem_singleton.1 he'
-      have hset : {i | i ∈ insert e' P ∧ G.IsLink i a b} = {e'} := by
+      have hset : {i | i ∈ insert e' P ∧ a i = a e' ∧ b i = b e'} = {e'} := by
         ext i
         simp only [Set.mem_ofPred_eq, Set.mem_insert_iff, Set.mem_singleton_iff]
-        refine ⟨?_, fun hi => ⟨.inl hi, hi ▸ hab⟩⟩
+        refine ⟨?_, fun hi => ⟨.inl hi, by rw [hi], by rw [hi]⟩⟩
         rintro ⟨rfl | hi, hi'⟩
-        · rfl
-        · exact absurd hab (hnot' i hi a b hi')
+        exacts [rfl, absurd hi' (hnot i hi)]
       rw [Function.update_self, hset, capacity, finsum_mem_singleton]
-  · rw [Function.update_apply]
-    split_ifs
-    · rfl
-    · exact h.seen_le z hz
-  · by_cases hzy : z = y
-    · subst hzy
-      simpa using he
-    · rw [Function.update_of_ne hzy] at hsz ⊢
-      obtain ⟨h1, h2⟩ := h.kept_spec z hz hsz
-      exact ⟨List.mem_append_left _ h1, h2⟩
-  · by_cases hzy : z = y
-    · subst hzy
-      exact Function.update_self ..
-    · rw [Function.update_of_ne hzy]
-      rcases List.mem_append.1 he' with he' | he'
-      · exact h.seen_eq e' he' z hz hl
-      · obtain rfl := List.mem_singleton.1 he'
-        exact absurd (hl.right_unique he) hzy
+  · by_cases hb : b e' = b e
+    · rw [hb, Function.update_self] at hx ⊢
+      exact ⟨by simp, by omega, rfl⟩
+    · rw [Function.update_of_ne hb] at hx ⊢
+      obtain ⟨h₁, h₂⟩ := h.kept_spec e' he' x hx
+      exact ⟨List.mem_append_left _ h₁, h₂⟩
 
 /-- When all the edges are read, the edges kept are those of a merging. -/
-private theorem isMerging (h : MergeState G c x E(G) L w seen kept) :
-    IsMerging G c {e | e ∈ L} w where
-  subset := h.mem
-  exists_mem e a b hab := h.exists_mem e hab.edge_mem a b hab
-  unique := h.unique
-  capacity_eq e he a b hab := by
-    rw [h.capacity_eq e he a b hab]
+private theorem isMerging (h : MergeState a b c m {e | e < m} L w seen kept)
+    (hE : E(G) = {e | e < m}) (hlink : ∀ e < m, G.IsLink e (a e) (b e) ∧ a e < b e) :
+    IsMerging G c {e | e ∈ L} w := by
+  have key : ∀ e x y, G.IsLink e x y → ∀ i < m,
+      (G.IsLink i x y ↔ a i = a e ∧ b i = b e) := by
+    intro e x y hxy i hi
+    have he : e < m := by simpa [hE] using hxy.edge_mem
+    obtain ⟨h₁, hlt₁⟩ := hlink e he
+    obtain ⟨h₂, hlt₂⟩ := hlink i hi
+    constructor
+    · intro hi'
+      rcases h₁.eq_and_eq_or_eq_and_eq hxy with h₁ | h₁ <;>
+        rcases h₂.eq_and_eq_or_eq_and_eq hi' with h₂ | h₂ <;> omega
+    · rintro ⟨ha, hb⟩
+      rw [ha, hb] at h₂
+      rcases h₁.eq_and_eq_or_eq_and_eq hxy with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+      exacts [h₂, h₂.symm]
+  have hlt : ∀ e x y, G.IsLink e x y → e < m := fun e x y he => by simpa [hE] using he.edge_mem
+  refine ⟨fun e he => hE ▸ h.mem e he, fun e x y he => ?_, fun e he e' he' x y hl hl' => ?_,
+    fun e he x y hl => ?_⟩
+  · obtain ⟨e', he', hab⟩ := h.exists_mem e (hlt e x y he)
+    exact ⟨e', he', (key e x y he e' (h.mem e' he')).2 hab⟩
+  · obtain ⟨ha, hb⟩ := (key e' x y hl' e (h.mem e he)).1 hl
+    exact h.unique e he e' he' ha hb
+  · rw [h.capacity_eq e he]
     congr 1
     ext i
-    exact and_iff_right_of_imp fun hi => hi.edge_mem
+    exact ⟨fun hi => (key e x y hl i hi.1).2 hi.2,
+      fun hi => ⟨hlt i x y hi, (key e x y hl i (hlt i x y hi)).1 hi⟩⟩
 
 end MergeState
 
+/-! ### The list of a node -/
+
+/-- The edges kept, in the memory. -/
+private def keptList (s : Memory) : List ℕ := (List.range (s.nat "M")).map (s.natArray "eid")
+
 /-- The state of the merging that the memory holds. -/
-private def Merges (s : Memory) (G : Graph ℕ ℕ) (c : ℕ → ℝ) (x : ℕ) (P : Set ℕ) : Prop :=
-  MergeState G c x P ((List.range (s.nat "M")).map (s.natArray "eid")) (s.realArray "w")
-    (s.natArray "seen") (s.natArray "kept")
+private def Merges (s : Memory) (a b : ℕ → ℕ) (c : ℕ → ℝ) (m : ℕ) (P : Set ℕ) : Prop :=
+  MergeState a b c m P (keptList s) (s.realArray "w") (s.natArray "seen") (s.natArray "kept")
 
-/-- The body of the inner loop of `mergeEdges`. -/
-private def mergeEntry : Program :=
-  "y" ≔ "hto"⟪.pred "h"⟫ ;;
-  "e" ≔ "hedge"⟪.pred "h"⟫ ;;
-  .cond ("x" <ₙ "y")
-    (.cond ("seen"⟪"y"⟫ =ₙ .succ "x")
-      ("w"⟦"kept"⟪"y"⟫⟧ ≔ᵣ "w"⟪"kept"⟪"y"⟫⟫ᵣ +ᵣ "c"⟪"e"⟫ᵣ)
-      ("seen"⟦"y"⟧ ≔ .succ "x" ;;
-        "kept"⟦"y"⟧ ≔ "e" ;;
-        "w"⟦"e"⟧ ≔ᵣ "c"⟪"e"⟫ᵣ ;;
-        "eid"⟦"M"⟧ ≔ "e" ;;
-        "M" ≔ .succ "M"))
-    .skip ;;
-  "h" ≔ "hnext"⟪.pred "h"⟫
+/-- The edges kept at the smaller end `x` have marked their larger ends. -/
+private def Marked (s : Memory) (a b : ℕ → ℕ) (x : ℕ) : Prop :=
+  ∀ e ∈ keptList s, a e = x → s.natArray "seen" (b e) = x + 1
 
-open scoped Classical in
-private theorem mergeEntry_within {c : ℕ → ℝ} {x i : ℕ} {P : Set ℕ} (hG : IsMultigraph G)
-    (hc : ∀ e ∈ E(G), s.realArray "c" e = c e) (hx : s.nat "x" = x) (hi : s.nat "h" = i + 1)
-    (hl : G.IsLink (s.natArray "hedge" i) x (s.natArray "hto" i))
-    (hP : x < s.natArray "hto" i → s.natArray "hedge" i ∉ P) (h : Merges s G c x P) :
-    Within mergeEntry s 10 fun s' => s'.nat "h" = s.natArray "hnext" i ∧
-      Merges s' G c x
-        (if x < s.natArray "hto" i then insert (s.natArray "hedge" i) P else P) := by
+/-- The entry `e` of the lists stands for the edge `e`, which leads to `b e`. -/
+private structure Entries (s : Memory) (b : ℕ → ℕ) (c : ℕ → ℝ) (m : ℕ) : Prop where
+  hedge : ∀ e < m, s.natArray "hedge" e = e
+  hto : ∀ e < m, s.natArray "hto" e = b e
+  capacity : ∀ e < m, s.realArray "c" e = c e
+
+private theorem Entries.frame {P : Program} {s' : Memory} (h : Entries s b c m) (hf : Frame P s s')
+    (h₁ : "hedge" ∉ P.natArrayWrites) (h₂ : "hto" ∉ P.natArrayWrites)
+    (h₃ : "c" ∉ P.realArrayWrites) : Entries s' b c m :=
+  ⟨by rw [hf.natArray _ h₁]; exact h.hedge, by rw [hf.natArray _ h₂]; exact h.hto,
+    by rw [hf.realArray _ h₃]; exact h.capacity⟩
+
+/-- `mergeEntry` reads the edge `e` from the list of its smaller end. -/
+private theorem mergeEntry_within {e : ℕ} {P : Set ℕ} (hP : P.Finite) (hs : Entries s b c m)
+    (hx : s.nat "x" = a e) (hh : s.nat "h" = e + 1) (he : e < m) (heP : e ∉ P)
+    (h : Merges s a b c m P) (hm : Marked s a b (a e)) :
+    Within mergeEntry s 9 fun s' => s'.nat "h" = s.natArray "hnext" e ∧
+      Merges s' a b c m (insert e P) ∧ Marked s' a b (a e) := by
+  have h₁ := hs.hedge e he
+  have h₂ := hs.hto e he
+  have h₃ := hs.capacity e he
   apply Within.of_wp
-  simp only [mergeEntry, wp_seq, wp_cond, wp_setNat, wp_setNatArray, wp_setRealArray, wp_skip,
-    NatExpr.eval, RealExpr.eval, Test.Holds, hi, Nat.add_sub_cancel]
-  refine ⟨by omega, by omega, by omega, fun hxy => ⟨by omega, fun hs => ?_, fun hs => ?_⟩,
-    fun hxy => ?_⟩
-  · simp [hx] at hxy hs
-    refine ⟨by omega, by omega, by simp [hi], ?_⟩
-    simp only [hxy, ite_true]
-    have := h.read_seen hG hl hxy (hP hxy) hs
-    simpa [Merges, hi, hc _ hl.edge_mem] using this
-  · simp [hx] at hxy hs
-    refine ⟨by omega, by omega, by omega, by omega, by omega, by omega, by simp [hi], ?_⟩
-    simp only [hxy, ite_true]
-    have := h.read_new hl hxy (hP hxy) hs
-    simpa [Merges, hi, hc _ hl.edge_mem, hx, map_range_update] using this
-  · simp [hx] at hxy
-    refine ⟨by omega, by omega, by simp [hi], ?_⟩
-    simpa [Merges, hxy.not_gt] using h
+  simp only [mergeEntry, wp_seq, wp_cond, wp_setNat, wp_setNatArray, wp_setRealArray,
+    NatExpr.eval, RealExpr.eval, Test.Holds, hh, Nat.add_sub_cancel]
+  refine ⟨by omega, by omega, by omega, fun hseen => ?_, fun hseen => ?_⟩ <;>
+    simp [hx, hh, h₂] at hseen
+  · refine ⟨by omega, by omega, by simp [hh], ?_, ?_⟩
+    · simpa [Merges, keptList, hh, h₁, h₂, h₃] using h.read_seen hP he heP hseen
+    · simpa [Marked, keptList] using hm
+  · have hL : ∀ e' ∈ keptList s ++ [e], a e' = a e →
+        Function.update (s.natArray "seen") (b e) (a e + 1) (b e') = a e + 1 := by
+      intro e' he' ha
+      rcases List.mem_append.1 he' with he' | he'
+      · rw [Function.update_apply, hm e' he' ha, ite_self]
+      · rw [List.mem_singleton.1 he', Function.update_self]
+    refine ⟨by omega, by omega, by omega, by omega, by omega, by omega, by simp [hh], ?_, ?_⟩
+    · have := h.read_new heP fun e' he' ha hb => hseen (hb ▸ hm e' he' ha)
+      simpa [Merges, keptList, hh, h₁, h₂, h₃, hx, List.map_range_succ_update] using this
+    · simpa only [Marked, keptList, hh, h₁, h₂, hx, List.map_range_succ_update, Memory.nat_setNat,
+        Memory.natArray_setNat, Memory.nat_setNatArray, Memory.natArray_setNatArray,
+        Memory.nat_setRealArray, Memory.natArray_setRealArray, Nat.add_sub_cancel, ite_true,
+        ite_false, reduceIte, String.reduceEq] using hL
 
-/-- The inner loop of `mergeEdges`: the list `l` of the node `x` is read. -/
-private theorem mergeList_within {c : ℕ → ℝ} {x : ℕ} (hG : IsMultigraph G) (l : List ℕ)
-    (s : Memory) (P : Set ℕ) (hc : ∀ e ∈ E(G), s.realArray "c" e = c e) (hx : s.nat "x" = x)
-    (hl : Chain (s.natArray "hnext") (s.nat "h") l)
-    (hnd : (l.map (s.natArray "hedge")).Nodup)
-    (hlink : ∀ i ∈ l, G.IsLink (s.natArray "hedge" i) x (s.natArray "hto" i))
-    (hP : ∀ i ∈ l, x < s.natArray "hto" i → s.natArray "hedge" i ∉ P) (h : Merges s G c x P) :
-    Within (.loop (𝟎 <ₙ "h") mergeEntry) s (11 * l.length + 1) fun s' => Merges s' G c x
-      (P ∪ {e | ∃ i ∈ l, s.natArray "hedge" i = e ∧ x < s.natArray "hto" i}) := by
-  classical
+/-- The list `l` of the node `x` is read: it has edges whose smaller end is `x`. -/
+private theorem mergeList_within {x : ℕ} (l : List ℕ) (s : Memory) (P : Set ℕ) (hP : P.Finite)
+    (hs : Entries s b c m) (hx : s.nat "x" = x)
+    (hl : Chain (s.natArray "hnext") (s.nat "h") l) (hmem : ∀ e ∈ l, e < m ∧ a e = x ∧ e ∉ P)
+    (h : Merges s a b c m P) (hm : l ≠ [] → Marked s a b x) :
+    Within (.loop (𝟎 <ₙ "h") mergeEntry) s (10 * l.length + 1) fun s' =>
+      Merges s' a b c m (P ∪ {e | e ∈ l}) := by
   induction l generalizing s P with
   | nil =>
     have hl : s.nat "h" = 0 := hl
     apply Within.of_wp
     exact wp_loop_unfold (by omega) (fun h => by simp [hl] at h) fun _ => by simpa using h
-  | cons i l ih =>
-    obtain ⟨hi, hl⟩ := hl
-    obtain ⟨hil, hnd⟩ := List.nodup_cons.1 hnd
+  | cons e l ih =>
+    have hnd := hl.nodup
+    obtain ⟨hh, hl⟩ := hl
+    obtain ⟨he, rfl, heP⟩ := hmem e (by simp)
     apply Within.of_wp
-    refine wp_loop_unfold (by omega) (fun _ => ?_) fun h => by simp [hi] at h
+    refine wp_loop_unfold (by omega) (fun _ => ?_) fun h => by simp [hh] at h
     rw [List.length_cons]
-    refine (mergeEntry_within hG hc hx hi (hlink i (by simp)) (hP i (by simp)) h).wp (by omega) ?_
-    rintro s₁ k₁ ⟨hh, hM⟩ hf hk₁
-    have fc := hf.realArray "c" (by simp [mergeEntry, Program.realArrayWrites])
-    have fx := hf.nat "x" (by simp [mergeEntry, Program.natWrites])
-    have fnext := hf.natArray "hnext" (by simp [mergeEntry, Program.natArrayWrites])
-    have fedge := hf.natArray "hedge" (by simp [mergeEntry, Program.natArrayWrites])
-    have fto := hf.natArray "hto" (by simp [mergeEntry, Program.natArrayWrites])
-    refine (ih s₁ _ (by rwa [fc]) (by rwa [fx]) (by rwa [fnext, hh]) (by rwa [fedge])
-      (fun j hj => by rw [fedge, fto]; exact hlink j (.tail _ hj)) (fun j hj hxj hmem => ?_)
-      hM).wp (by omega) fun s' _ hs' _ _ => ?_
-    · rw [fto] at hxj
-      rw [fedge] at hmem
-      have hne : s.natArray "hedge" j ≠ s.natArray "hedge" i := fun h' =>
-        hil (List.mem_map.2 ⟨j, hj, h'⟩)
-      split_ifs at hmem
-      · exact hP j (.tail _ hj) hxj (hmem.resolve_left hne)
-      · exact hP j (.tail _ hj) hxj hmem
-    · rw [fedge, fto] at hs'
-      convert hs' using 1
-      ext e
-      simp only [Set.mem_union, Set.mem_ofPred_eq, List.exists_mem_cons_iff]
-      split_ifs with hxi
-      · simp only [hxi, and_true, Set.mem_insert_iff, eq_comm (a := e)]
-        tauto
-      · simp only [hxi, and_false, false_or]
+    refine (mergeEntry_within hP hs hx hh he heP h (hm (by simp))).wp (by omega) ?_
+    rintro s₁ k₁ ⟨hh₁, h₁, hm₁⟩ hf hk₁
+    refine (ih s₁ (insert e P) (hP.insert e) (hs.frame hf (by decide) (by decide) (by decide))
+      ((hf.nat "x" (by decide)).trans hx) ?_ (fun i hi => ?_) h₁ fun _ => hm₁).wp (by omega)
+      fun s' _ hs' _ _ => ?_
+    · rwa [hh₁, hf.natArray "hnext" (by decide)]
+    · obtain ⟨him, hia, hiP⟩ := hmem i (by simp [hi])
+      refine ⟨him, hia, ?_⟩
+      rintro (rfl | hi')
+      exacts [(List.nodup_cons.1 hnd).1 hi, hiP hi']
+    · convert hs' using 1
+      ext i
+      simp only [Set.mem_union, Set.mem_ofPred_eq, List.mem_cons, Set.mem_insert_iff]
+      tauto
 
-/-- `mergeEdges` merges the parallel edges of the input, in time `O(|V| + |E|)`: the current graph
-keeps one edge of each nonempty set `E_uv`, with the sum of their capacities. -/
+/-! ### The loop on the edges -/
+
+/-- `orientEdges` loads the edges, each with its smaller end first, in time `O(|E| + 1)`. -/
+private theorem orientEdges_within (hG : IsMultigraph G) (hs : s.HoldsGraph G)
+    (hm : s.nat "m" = m) : Within orientEdges s (8 * m + 3) fun s' => s'.nat "M" = m ∧
+      ∀ e < m, s'.natArray "eid" e = e ∧
+        (G.IsLink e (s'.natArray "a" e) (s'.natArray "b" e) ∧
+          s'.natArray "a" e < s'.natArray "b" e) ∧
+            s'.natArray "hhead" (s'.natArray "a" e) = 0 ∧
+              s'.natArray "seen" (s'.natArray "b" e) = 0 := by
+  apply Within.of_wp
+  rw [orientEdges, wp_seq, wp_setNat]
+  refine ⟨by omega, (Within.forLt (c := 6) (N := m) (fun j s' => s'.nat "M" = m ∧
+    s'.natArray "u" = s.natArray "u" ∧ s'.natArray "v" = s.natArray "v" ∧
+      ∀ e < j, s'.natArray "eid" e = e ∧
+        s'.natArray "a" e = min (s.natArray "u" e) (s.natArray "v" e) ∧
+        s'.natArray "b" e = max (s.natArray "u" e) (s.natArray "v" e) ∧
+          s'.natArray "hhead" (s'.natArray "a" e) = 0 ∧
+            s'.natArray "seen" (s'.natArray "b" e) = 0)
+    (by simp) (by simp [hm]) (by simp [hm]) ?_).wp (by omega) ?_⟩
+  · rintro j s' hj hi hn ⟨hM, hu, hv, hI⟩
+    apply Within.of_wp
+    simp only [wp_seq, wp_cond, wp_setNatArray, NatExpr.eval, Test.Holds, hi]
+    refine ⟨by omega, by omega, fun hlt => ?_, fun hlt => ?_⟩ <;>
+      simp [hi, hu, hv] at hlt <;>
+      refine ⟨by omega, by omega, by omega, by omega, by simp [hi], by simp [hn], by simp [hM],
+        by simp [hu], by simp [hv], fun e he => ?_⟩ <;>
+      rcases Nat.lt_succ_iff_lt_or_eq.1 he with he | rfl
+    · obtain ⟨h₁, h₂, h₃, h₄, h₅⟩ := hI e he
+      simpa [hi, he.ne, Function.update_apply, h₄, h₅] using ⟨h₁, h₂, h₃⟩
+    · simp [hi, hu, hv, hlt.le]
+    · obtain ⟨h₁, h₂, h₃, h₄, h₅⟩ := hI e he
+      simpa [hi, he.ne, Function.update_apply, h₄, h₅] using ⟨h₁, h₂, h₃⟩
+    · simp [hi, hu, hv, hlt]
+  · rintro s' k' ⟨⟨hM, -, -, hI⟩, -, -⟩ - -
+    refine ⟨hM, fun e he => ?_⟩
+    obtain ⟨h₁, h₂, h₃, h₄⟩ := hI e he
+    refine ⟨h₁, ?_, h₄⟩
+    have hl := hs.isLink e ((holds_mem_edgeSet hs).2 (hm ▸ he))
+    rw [h₂, h₃]
+    rcases lt_trichotomy (s.natArray "u" e) (s.natArray "v" e) with hlt | heq | hlt
+    · rw [min_eq_left hlt.le, max_eq_right hlt.le]
+      exact ⟨hl, hlt⟩
+    · exact absurd (heq ▸ hl) (hG.not_isLink_self e _)
+    · rw [min_eq_right hlt.le, max_eq_left hlt.le]
+      exact ⟨hl.symm, hlt⟩
+
+/-- The edges read before the turn `j` of the last loop: their smaller end is that of one of the
+first `j` edges. -/
+private def readBefore (a : ℕ → ℕ) (m j : ℕ) : Set ℕ := {e | e < m ∧ ∃ i < j, a i = a e}
+
+private theorem finite_readBefore {j : ℕ} : (readBefore a m j).Finite :=
+  (Set.finite_lt_nat m).subset fun _ he => he.1
+
+private theorem ncard_readBefore_le {j : ℕ} : (readBefore a m j).ncard ≤ m := by
+  have hsub : readBefore a m j ⊆ {e | e < m} := fun _ he => he.1
+  refine (Set.ncard_le_ncard hsub (Set.finite_lt_nat m)).trans_eq ?_
+  exact (Set.ncard_eq_toFinset_card' _).trans (by simp)
+
+/-- What the memory holds at the turn `j` of the last loop. The list of a node has the edges that
+are not read and whose smaller end is this node. -/
+private structure ReadState (s : Memory) (a b : ℕ → ℕ) (c : ℕ → ℝ) (m j : ℕ) : Prop where
+  ends : s.natArray "a" = a
+  entries : Entries s b c m
+  merges : Merges s a b c m (readBefore a m j)
+  lists : ∀ e < m, ∃ l, Chain (s.natArray "hnext") (s.natArray "hhead" (a e)) l ∧
+    ∀ i, i ∈ l ↔ i < m ∧ a i = a e ∧ i ∉ readBefore a m j
+
+/-- One turn of the last loop. -/
+private theorem ReadState.turn {j : ℕ} (h : ReadState s a b c m j) (hj : j < m)
+    (hi : s.nat "i" = j) : ∃ l : List ℕ, (readBefore a m j).ncard + l.length ≤
+        (readBefore a m (j + 1)).ncard ∧
+      Within ("x" ≔ "a"⟪"i"⟫ ;; "h" ≔ "hhead"⟪"x"⟫ ;; .loop (𝟎 <ₙ "h") mergeEntry ;;
+        "hhead"⟦"x"⟧ ≔ 𝟎) s (10 * l.length + 4) fun s' => ReadState s' a b c m (j + 1) := by
+  obtain ⟨l, hl, hmem⟩ := h.lists j hj
+  have hread : readBefore a m (j + 1) = readBefore a m j ∪ {e | e ∈ l} := by
+    ext e
+    simp only [readBefore, Set.mem_union, Set.mem_ofPred_eq, hmem, not_and, not_exists]
+    constructor
+    · rintro ⟨he, i, hij, hie⟩
+      by_cases h' : ∃ i < j, a i = a e
+      · exact .inl ⟨he, h'⟩
+      · push Not at h'
+        obtain rfl : i = j := by
+          by_contra hne
+          exact h' i (by omega) hie
+        exact .inr ⟨he, hie.symm, fun _ => h'⟩
+    · rintro (⟨he, i, hij, hie⟩ | ⟨he, hae, -⟩)
+      exacts [⟨he, i, by omega, hie⟩, ⟨he, j, by omega, hae.symm⟩]
+  refine ⟨l, ?_, ?_⟩
+  · have hdisj : Disjoint (readBefore a m j) {e | e ∈ l} :=
+      Set.disjoint_left.2 fun e he he' => ((hmem e).1 he').2.2 he
+    rw [hread, Set.ncard_union_eq hdisj finite_readBefore (List.finite_toSet l),
+      ← List.coe_toFinset, Set.ncard_coe_finset, List.toFinset_card_of_nodup hl.nodup]
+  · apply Within.of_wp
+    simp only [wp_seq, wp_setNat, NatExpr.eval, hi, h.ends, Memory.natArray_setNat,
+      Memory.nat_setNat, reduceIte]
+    obtain ⟨t, ht⟩ : ∃ t, (s.setNat "x" (a j)).setNat "h" (s.natArray "hhead" (a j)) = t := ⟨_, rfl⟩
+    have htx : t.nat "x" = a j := by simp [← ht]
+    have hth : t.nat "h" = s.natArray "hhead" (a j) := by simp [← ht]
+    have hta : t.natArray = s.natArray := by simp [← ht]
+    have hte : Entries t b c m := by rw [← ht]; exact ⟨h.entries.1, h.entries.2, h.entries.3⟩
+    have htm : Merges t a b c m (readBefore a m j) := by
+      simpa [← ht, Merges, keptList] using h.merges
+    rw [ht]
+    refine ⟨by omega, by omega, (mergeList_within l t _ finite_readBefore hte htx
+      (by rwa [hta, hth]) (fun e he => (hmem e).1 he) htm fun hne e he hae => ?_).wp (by omega) ?_⟩
+    · obtain ⟨i, hi⟩ := List.exists_mem_of_ne_nil l hne
+      obtain ⟨him, hia, hi⟩ := (hmem i).1 hi
+      obtain ⟨-, i', hi', h'⟩ := htm.mem e he
+      exact absurd ⟨him, i', hi', h'.trans (hae.trans hia.symm)⟩ hi
+    · rintro s' k' hs' hf hk'
+      have hx' : s'.nat "x" = a j := (hf.nat "x" (by decide)).trans htx
+      have hhead : s'.natArray "hhead" = s.natArray "hhead" := by
+        rw [hf.natArray "hhead" (by decide), hta]
+      have hnext : s'.natArray "hnext" = s.natArray "hnext" := by
+        rw [hf.natArray "hnext" (by decide), hta]
+      have hends : s'.natArray "a" = a := by rw [hf.natArray "a" (by decide), hta, h.ends]
+      have he' := hte.frame hf (by decide) (by decide) (by decide)
+      rw [wp_setNatArray]
+      refine ⟨by omega, by simpa using hends, ⟨by simpa using he'.1, by simpa using he'.2,
+        by simpa using he'.3⟩, by simpa [Merges, keptList, hread] using hs', fun e he => ?_⟩
+      simp only [NatExpr.eval, hx', Memory.natArray_setNatArray, hhead, hnext, reduceIte,
+        String.reduceEq]
+      by_cases hej : a e = a j
+      · refine ⟨[], by simp [hej], fun i => ?_⟩
+        simp only [List.not_mem_nil, false_iff, not_and, not_not]
+        exact fun hi hie => ⟨hi, j, by omega, (hie.trans hej).symm⟩
+      · obtain ⟨l', hl', hmem'⟩ := h.lists e he
+        refine ⟨l', by rwa [Function.update_of_ne hej], fun i => ?_⟩
+        rw [hmem', hread]
+        refine and_congr_right fun _ => and_congr_right fun hie => not_congr ?_
+        refine ⟨.inl, fun h' => h'.resolve_right fun hil => hej ?_⟩
+        exact hie.symm.trans ((hmem i).1 hil).2.1
+
+/-- **Section 5** (`sec5:merge.time`). `mergeParallel` merges the parallel edges of the input in
+time `O(|E| + 1)`: the first `M` entries of `eid` are the edges kept, one of each nonempty set
+`E_uv`, `w` holds the sums of the capacities, and `a` and `b` hold the ends of the edges. -/
+theorem mergeParallel_spec : ∃ C : ℕ, ∀ (s : Memory) (G : Graph ℕ ℕ) (c : ℕ → ℝ), IsNetwork G c →
+    s.HoldsNetwork G c → Within mergeParallel s (C * (E(G).ncard + 1)) fun s' =>
+      ∃ R, IsMerging G c R (s'.realArray "w") ∧
+        Set.BijOn (s'.natArray "eid") {j | j < s'.nat "M"} R ∧
+          ∀ e ∈ E(G), G.IsLink e (s'.natArray "a" e) (s'.natArray "b" e) := by
+  refine ⟨33, fun s G c hN h => ?_⟩
+  have hG := hN.toIsMultigraph
+  have hs := h.toHoldsGraph
+  obtain ⟨m, hm⟩ : ∃ m, s.nat "m" = m := ⟨_, rfl⟩
+  have hE : E(G) = {e | e < m} := hm ▸ hs.edgeSet_eq
+  have hmem : ∀ {e}, e ∈ E(G) ↔ e < m := by simp [hE]
+  rw [ncard_edgeSet_of_holds hs, hm]
+  apply Within.of_wp
+  rw [mergeParallel, wp_seq]
+  refine (orientEdges_within hG hs hm).wp (by omega) ?_
+  rintro s₁ k₁ ⟨hM, h₁⟩ hf₁ hk₁
+  have hm₁ := (hf₁.nat "m" (by decide)).trans hm
+  have hc₁ := hf₁.realArray "c" (by decide)
+  clear hf₁
+  obtain ⟨a, ha⟩ : ∃ a, s₁.natArray "a" = a := ⟨_, rfl⟩
+  obtain ⟨b, hb⟩ : ∃ b, s₁.natArray "b" = b := ⟨_, rfl⟩
+  rw [ha, hb] at h₁
+  rw [wp_seq, wp_setNat, wp_seq]
+  refine ⟨by omega, (addHalfEdges_spec (V := a '' {e | e < m}) (ent := fun e => (a e, e, b e))
+    (h := 0) (M := m) (by simp [hM]) ⟨by simp, by simp, by simp, ?_⟩ (by decide) (by decide)
+    ?_).wp (by omega) ?_⟩
+  · rintro _ ⟨e, he, rfl⟩
+    exact ⟨[], by simpa using (h₁ e he).2.2.1, by simp⟩
+  · intro j hj
+    simp [(h₁ j hj).1, ha, hb]
+  rintro s₂ k₂ h₂ hf₂ hk₂
+  rw [zero_add] at h₂
+  have hm₂ : s₂.nat "m" = m := (hf₂.nat "m" (by decide)).trans (by simpa using hm₁)
+  have ha₂ : s₂.natArray "a" = a := (hf₂.natArray "a" (by decide)).trans (by simpa using ha)
+  have hb₂ : s₂.natArray "b" = b := (hf₂.natArray "b" (by decide)).trans (by simpa using hb)
+  have hc₂ : s₂.realArray "c" = s.realArray "c" :=
+    (hf₂.realArray "c" (by decide)).trans (by simpa using hc₁)
+  have hseen₂ : s₂.natArray "seen" = s₁.natArray "seen" :=
+    (hf₂.natArray "seen" (by decide)).trans (by simp)
+  clear hf₂
+  rw [wp_seq, wp_setNat]
+  refine ⟨by omega, wp_frame (wp_forLt (N := m) (fun j s' k => ReadState s' a b c m j ∧
+    10 * m + 6 * (m - j) + 1 ≤ k + 10 * (readBefore a m j).ncard) (by simp) (by simpa using hm₂)
+    ⟨by omega, ⟨by simpa using ha₂, ⟨h₂.hedge, h₂.hto, ?_⟩, ?_, ?_⟩, ?_⟩ ?_ ?_)⟩
+  · intro e he
+    simpa [hc₂] using h.capacity_eq e (hmem.2 he)
+  · have h₀ : readBefore a m 0 = ∅ := by simp [readBefore]
+    simpa [Merges, keptList, h₀] using MergeState.start (a := a) (c := c)
+      (w := s₂.realArray "w") (kept := s₂.natArray "kept") (seen := s₂.natArray "seen")
+      fun e he => by rw [hseen₂]; exact (h₁ e he).2.2.2
+  · intro e he
+    simpa [readBefore] using h₂.chain (a e) ⟨e, he, rfl⟩
+  · omega
+  · rintro j s' k hj hi hn ⟨hR, hk⟩
+    obtain ⟨l, hcard, hturn⟩ := hR.turn hj hi
+    have hle := ncard_readBefore_le (a := a) (m := m) (j := j + 1)
+    refine ⟨by omega, hturn.wp (by omega) fun s₃ k₃ hR₃ hf₃ hk₃ => ?_⟩
+    refine ⟨(hf₃.nat "i" (by decide)).trans hi, (hf₃.nat "m" (by decide)).trans hn, by omega,
+      ⟨hR₃.ends, ⟨hR₃.entries.1, hR₃.entries.2, hR₃.entries.3⟩, ?_, hR₃.lists⟩, by omega⟩
+    simpa [Merges, keptList] using hR₃.merges
+  · rintro s' k - - ⟨hR, hk⟩
+    have hle := ncard_readBefore_le (a := a) (m := m) (j := m)
+    refine ⟨by omega, fun hf => ?_⟩
+    have hall : readBefore a m m = {e | e < m} := by
+      ext e
+      exact ⟨fun he => he.1, fun he => ⟨he, e, he, rfl⟩⟩
+    have hM := hR.merges
+    have hb' : s'.natArray "b" = b := (hf.natArray "b" (by decide)).trans (by simpa using hb₂)
+    rw [Merges, hall] at hM
+    refine ⟨_, hM.isMerging hE fun e he => (h₁ e he).2.1,
+      List.bijOn_of_map_range rfl hM.nodup fun e => .rfl, fun e he => ?_⟩
+    rw [hR.ends, hb']
+    exact (h₁ e (hmem.1 he)).2.1.1
+
+/-- `mergeEdges` merges the parallel edges of the input and makes the result the current graph, in
+time `O(|V| + |E|)`. -/
 theorem mergeEdges_spec : ∃ C : ℕ, ∀ (s : Memory) (G : Graph ℕ ℕ) (c : ℕ → ℝ), IsNetwork G c →
     s.HoldsNetwork G c → Within mergeEdges s (C * (V(G).ncard + E(G).ncard)) fun s' =>
       ∃ R, IsMerging G c R (s'.realArray "w") ∧ Current s' (G.restrict R) := by
-  obtain ⟨C₁, h₁⟩ := loadGraph_spec
-  obtain ⟨C₂, h₂⟩ := buildLists_spec
-  refine ⟨C₁ + C₂ + 30, fun s G c hN h => ?_⟩
-  have hG := hN.toIsMultigraph
+  obtain ⟨C, hC⟩ := mergeParallel_spec
+  refine ⟨C + 6, fun s G c hN h => ?_⟩
   have hn := ncard_vertexSet_of_holds h.toHoldsGraph
-  have hge := hG.two_le_ncard
-  rw [add_mul, add_mul]
+  have hge := hN.two_le_ncard
   apply Within.of_wp
   rw [mergeEdges, wp_seq]
-  refine (h₁ s G hG h.toHoldsGraph).wp (by omega) ?_
-  intro s₁ k₁ hcur₁ hf₁ hk₁
-  have fn₁ := hf₁.nat "n" (by decide)
-  have fc₁ := hf₁.realArray "c" (by decide)
-  clear hf₁
-  rw [wp_seq]
-  refine (h₂ s₁ G hG hcur₁).wp (by omega) ?_
-  rintro s₂ k₂ ⟨adj, hadj⟩ hf₂ hk₂
-  have hcur₂ : Current s₂ G := hcur₁.frame hf₂ (by decide) (by decide) (by decide) (by decide)
-    (by decide) (by decide)
-  have fn₂ := (hf₂.nat "n" (by decide)).trans fn₁
-  have fc₂ := (hf₂.realArray "c" (by decide)).trans fc₁
-  have hsum := hadj.sum_length_le (List.range (s.nat "n")) List.nodup_range
-    fun x hx => (holds_mem_vertexSet h.toHoldsGraph).2 (List.mem_range.1 hx)
-  clear hf₂ fn₁ fc₁ hcur₁
-  rw [wp_seq]
-  refine (Within.forLt (c := 1) (N := s.nat "n") (fun j s' => ∀ i < j, s'.natArray "seen" i = 0)
-    (by simp) fn₂ (by simp) ?_).wp (by omega) ?_
-  · rintro j s' hj hi hn' hI
-    apply Within.of_wp
-    simp only [wp_setNatArray, NatExpr.eval, hi]
-    refine ⟨by omega, by simp [hi], by simp [hn'], fun i hij => ?_⟩
-    simp only [Memory.natArray_setNat, Memory.natArray_setNatArray, ite_true, Function.update_apply]
-    split_ifs
-    · rfl
-    · exact hI i (by omega)
-  rintro s₃ k₃ ⟨hseen, fn₃, -⟩ hf₃ hk₃
-  have hcur : Current s₃ G := hcur₂.frame hf₃ (by decide) (by decide) (by decide) (by decide)
-    (by decide) (by decide)
-  have fc₃ := (hf₃.realArray "c" (by decide)).trans fc₂
-  have hadj₃ : HasLists s₃ G adj := by
-    refine ⟨?_, ?_, ?_, hadj.sum_length_le⟩
-    · rw [hf₃.natArray "hnext" (by decide), hf₃.natArray "hhead" (by decide)]
-      exact hadj.chain
-    · rw [hf₃.natArray "hedge" (by decide)]
-      exact hadj.nodup
-    · rw [hf₃.natArray "hedge" (by decide), hf₃.natArray "hto" (by decide)]
-      exact hadj.mem_iff
-  clear hf₃ hcur₂ hadj fn₂ fc₂
-  rw [wp_seq, wp_setNat]
-  refine ⟨by omega, (within_forLt_sum (N := s.nat "n") (fun j => 11 * (adj j).length + 2)
-    (fun j s' => s'.nat "N" = s₃.nat "N" ∧ s'.realArray "c" = s₃.realArray "c" ∧
-      (∀ a ∈ ["node", "a", "b", "hhead", "hnext", "hedge", "hto"],
-        s'.natArray a = s₃.natArray a) ∧
-      Merges s' G c j {e | ∃ a b, G.IsLink e a b ∧ a < b ∧ a < j}) (by simp) (by simpa using fn₃)
-    ?_ ?_).wp ?_ ?_⟩
-  · refine ⟨by simp, by simp, by simp, ?_⟩
-    have := MergeState.start (c := c) (w := s₃.realArray "w") (kept := s₃.natArray "kept")
-      (seen := s₃.natArray "seen") (G := G)
-      fun y hy => hseen y ((holds_mem_vertexSet h.toHoldsGraph).1 hy)
-    simpa [Merges] using this
-  · rintro j s' hj hx hn' ⟨hN, hc, harr, hM⟩
-    have hjV : j ∈ V(G) := (holds_mem_vertexSet h.toHoldsGraph).2 hj
-    have hlink : ∀ i ∈ adj j, G.IsLink (s₃.natArray "hedge" i) j (s₃.natArray "hto" i) :=
-      fun i hi => (hadj₃.mem_iff j hjV _ _).1 ⟨i, hi, rfl, rfl⟩
-    have a₁ := harr "hhead" (by simp)
-    have a₂ := harr "hnext" (by simp)
-    have a₃ := harr "hedge" (by simp)
-    have a₄ := harr "hto" (by simp)
-    apply Within.of_wp
-    rw [wp_seq, wp_setNat]
-    have hM₀ : Merges (s'.setNat "h" (s'.natArray "hhead" (s'.nat "x"))) G c j
-        {e | ∃ a b, G.IsLink e a b ∧ a < b ∧ a < j} := by simpa [Merges] using hM
-    refine ⟨by omega, (mergeList_within hG (adj j) _ _ ?_ (by simpa using hx) ?_ ?_ ?_ ?_ hM₀).wp
-      (by omega) ?_⟩
-    · intro e he
-      simp [hc, fc₃, h.capacity_eq e he]
-    · simpa [a₁, a₂, hx] using hadj₃.chain j hjV
-    · simpa [a₃] using hadj₃.nodup j hjV
-    · simpa [a₃, a₄] using hlink
-    · simp only [Memory.natArray_setNat, a₃, a₄]
-      rintro i hi hji ⟨a, b, hab, hlt, haj⟩
-      rcases hab.eq_and_eq_or_eq_and_eq (hlink i hi) with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> omega
-    · rintro s₄ k₄ hM' hf -
-      have hset : {e | ∃ a b, G.IsLink e a b ∧ a < b ∧ a < j} ∪
-          {e | ∃ i ∈ adj j, s₃.natArray "hedge" i = e ∧ j < s₃.natArray "hto" i} =
-            {e | ∃ a b, G.IsLink e a b ∧ a < b ∧ a < j + 1} := by
-        ext e
-        simp only [Set.mem_union, Set.mem_ofPred_eq]
-        constructor
-        · rintro (⟨a, b, hab, hlt, haj⟩ | ⟨i, hi, rfl, hji⟩)
-          · exact ⟨a, b, hab, hlt, by omega⟩
-          · exact ⟨j, _, hlink i hi, hji, by omega⟩
-        · rintro ⟨a, b, hab, hlt, haj⟩
-          rcases Nat.lt_succ_iff_lt_or_eq.1 haj with haj | rfl
-          · exact .inl ⟨a, b, hab, hlt, haj⟩
-          · obtain ⟨i, hi, h1, h2⟩ := (hadj₃.mem_iff a hjV e b).2 hab
-            exact .inr ⟨i, hi, h1, by omega⟩
-      simp only [Memory.natArray_setNat, a₃, a₄, hset] at hM'
-      refine ⟨(hf.nat "x" (by decide)).trans (by simpa using hx),
-        (hf.nat "n" (by decide)).trans (by simpa using hn'),
-        (hf.nat "N" (by decide)).trans (by simpa using hN),
-        (hf.realArray "c" (by decide)).trans (by simpa using hc), fun a ha => ?_, hM'.next⟩
-      exact (hf.natArray a (by revert a; decide)).trans (harr a ha)
-  · simp only [List.sum_map_add, List.sum_map_mul_left, List.map_const', List.sum_replicate,
-      List.length_range, smul_eq_mul]
-    omega
-  · rintro s' k' ⟨hN, -, harr, hM⟩ - -
-    have hall : {e | ∃ a b, G.IsLink e a b ∧ a < b ∧ a < s.nat "n"} = E(G) := by
-      ext e
-      constructor
-      · rintro ⟨a, b, hab, -⟩
-        exact hab.edge_mem
-      · intro he
-        have hl := hcur.isLink e he
-        have hu := (holds_mem_vertexSet h.toHoldsGraph).1 hl.left_mem
-        have hv := (holds_mem_vertexSet h.toHoldsGraph).1 hl.right_mem
-        rcases lt_trichotomy (s₃.natArray "a" e) (s₃.natArray "b" e) with hlt | heq | hlt
-        · exact ⟨_, _, hl, hlt, hu⟩
-        · exact absurd (heq ▸ hl) (hG.not_isLink_self e _)
-        · exact ⟨_, _, hl.symm, hlt, hv⟩
-    rw [Merges, hall] at hM
-    refine ⟨_, hM.isMerging, ?_, bijOn_of_map_range rfl hM.nodup fun e => ?_, fun e he => ?_⟩
-    · rw [hN, harr "node" (by simp)]
-      exact hcur.bijOn_node
-    · rw [edgeSet_restrict]
-      exact ⟨fun he => ⟨hM.mem e he, he⟩, fun he => he.2⟩
-    · rw [edgeSet_restrict] at he
-      rw [restrict_isLink, harr "a" (by simp), harr "b" (by simp)]
-      exact ⟨he.2, hcur.isLink e he.1⟩
+  refine (loadNodes_within s).wp (by nlinarith) ?_
+  rintro s₁ k₁ ⟨hN₁, hnode₁⟩ hf₁ hk₁
+  have h₁ : s₁.HoldsNetwork G c := by
+    refine ⟨⟨?_, ?_, ?_⟩, ?_⟩
+    · rw [hf₁.nat "n" (by decide)]
+      exact h.vertexSet_eq
+    · rw [hf₁.nat "m" (by decide)]
+      exact h.edgeSet_eq
+    · rw [hf₁.natArray "u" (by decide), hf₁.natArray "v" (by decide)]
+      exact h.isLink
+    · rw [hf₁.realArray "c" (by decide)]
+      exact h.capacity_eq
+  refine (hC s₁ G c hN h₁).wp (by nlinarith) ?_
+  rintro s₂ k₂ ⟨R, hR, heid, hlink⟩ hf₂ -
+  refine ⟨R, hR, ?_, ?_, fun e he => ?_⟩
+  · rw [hf₂.nat "N" (by decide), hf₂.natArray "node" (by decide), hN₁]
+    change Set.BijOn _ _ V(G)
+    rw [h.vertexSet_eq]
+    exact (Set.bijOn_id _).congr fun i hi => (hnode₁ i hi).symm
+  · rwa [edgeSet_restrict, Set.inter_eq_right.2 hR.subset]
+  · rw [edgeSet_restrict] at he
+    rw [restrict_isLink]
+    exact ⟨he.2, hlink e he.1⟩
 
 end Nagamochi1992.Programs

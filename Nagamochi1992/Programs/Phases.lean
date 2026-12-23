@@ -27,7 +27,7 @@ theorem edgeCut_prefixGraph_eq (hG : IsMultigraph G) (h : Forest G l E)
     (prefixGraph G E K).edgeCut X = G.edgeCut X := by
   have hE := (lemma3_2_partition hG h).1
   have hle : prefixGraph G E K ≤ G := prefixGraph_le
-  obtain ⟨j, hj, hjK, hdisj⟩ := exists_disjoint_of_ncard_lt hE.disjoint
+  obtain ⟨j, hj, hjK, hdisj⟩ := Set.exists_disjoint_of_ncard_lt hE.disjoint
     ((hG.prefixGraph E K).finite_edgeCut X) hX
   refine (hle.edgeCut_eq_inter).trans (Set.inter_eq_right.2 fun e he => ?_)
   by_contra heK
@@ -175,8 +175,8 @@ theorem markedEdges_frame {P : Program} (hf : Frame P s s') (hF : "F" ∉ P.natA
     s'.markedEdges G = s.markedEdges G := by
   rw [Memory.markedEdges, Memory.markedEdges, hf.natArray _ hF]
 
-/-- `loadPrefix` and `testec` apply TESTEC to `G_K`, in time `O(K|V|²)`: `G_K` has at most
-`K(|V| - 1)` edges. -/
+/-- **Corollary 4.1 (1)** (`cor:4.1.1`), the algorithm after FOREST: `loadPrefix` and `testec` apply
+TESTEC to `G_K`, in time `O(K|V|²)`: `G_K` has at most `K(|V| - 1)` edges. -/
 theorem loadPrefix_testec_spec : ∃ C : ℕ, ∀ (s : Memory) (G : Graph ℕ ℕ) (l : List ℕ) (q : ℕ → ℕ),
     IsMultigraph G → HasForests s G l q → 1 ≤ s.nat "K" →
       Within (loadPrefix ;; testec) s (C * (s.nat "K" * V(G).ncard ^ 2)) fun s' =>

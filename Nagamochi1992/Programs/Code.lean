@@ -65,7 +65,9 @@ def popBucket : Program :=
         "bhead"⟦"top"⟧ ≔ "bnext"⟪.pred ("bhead"⟪"top"⟫)⟫ ;;
         .cond ("done"⟪"x"⟫ =ₙ 𝟎) ("found" ≔ 𝟏) .skip))
 
-/-- Lines 6 to 10 of FOREST: the edges between `x` and the unscanned nodes are scanned. -/
+/-- Lines 6 to 10 of FOREST: the edges between `x` and the unscanned nodes are scanned, in the order
+of the list of `x`. Lines 6 and 7 take them neighbour by neighbour, which gives the same results
+(`forest_iff_ungrouped`). -/
 def scanNode : Program :=
   "h" ≔ "hhead"⟪"x"⟫ ;;
   .loop (𝟎 <ₙ "h") (
@@ -78,8 +80,8 @@ def scanNode : Program :=
       .skip ;;
     "h" ≔ "hnext"⟪.pred "h"⟫)
 
-/-- FOREST on `G'`. The edge `e` is in `E_{q[e]}`, and `comps` counts the nodes that are scanned with
-the label `0`, one for each connected component. -/
+/-- FOREST on `G'`. The edge `e` is in `E_{q[e]}`, and `comps` counts the nodes that are scanned
+with the label `0`, one for each connected component. -/
 def forest : Program :=
   buildLists ;;
   "j" ≔ 𝟎 ;;
@@ -98,10 +100,10 @@ def forest : Program :=
 /-! ### A priority queue
 
 A hollow heap: a forest of nodes, each with a rank, a key, and at most one item. An item is moved to
-a new node when its key increases, and the node that it leaves becomes hollow. `where[y]` is the node
-of the item `y`; `item[ν]` is `0` when the node `ν` is hollow, and one more than its item otherwise;
-`kid[ν]` points to the first child of `ν` and `sib` to the next one; `roots` points to the first
-root; `size` nodes have been created. -/
+a new node when its key increases, and the node that it leaves becomes hollow. `where[y]` is the
+node of the item `y`; `item[ν]` is `0` when the node `ν` is hollow, and one more than its item
+otherwise; `kid[ν]` points to the first child of `ν` and `sib` to the next one; `roots` points to
+the first root; `size` nodes have been created. -/
 
 /-- The entries of `slot` below `N + M + 1` are emptied, and the heap has no node. -/
 def heapInit : Program :=
@@ -187,7 +189,8 @@ def heapDeleteMax : Program :=
 
 /-! ### CAPFOREST -/
 
-/-- Lines 6 to 10 of CAPFOREST: the edges between `x` and the unscanned nodes are scanned. -/
+/-- Lines 6 to 10 of CAPFOREST: the edges between `x` and the unscanned nodes are scanned, in the
+order of the list of `x`, as in `scanNode`. -/
 def capScanNode : Program :=
   "h" ≔ "hhead"⟪"x"⟫ ;;
   .loop (𝟎 <ₙ "h") (
@@ -284,9 +287,9 @@ def setGo : Program :=
   "go" ≔ 𝟎 ;;
   .cond (.succ 𝟏 <ₙ "N") (.cond (𝟎 <ₙ "pos") ("go" ≔ 𝟏) .skip) .skip
 
-/-- The loop of TESTEC and of MINCUT, on the current graph. `measure` computes the minimum degree, and
-`choose` applies FOREST or CAPFOREST and chooses the edge to contract. The minimum degree of each
-graph is recorded as soon as the graph is made. -/
+/-- The loop of TESTEC and of MINCUT, on the current graph. `measure` computes the minimum degree,
+and `choose` applies FOREST or CAPFOREST and chooses the edge to contract. The minimum degree of
+each graph is recorded as soon as the graph is made. -/
 def contractions (measure choose : Program) : Program :=
   "has" ≔ 𝟎 ;;
   forLt "i" "n" ("rep"⟦"i"⟧ ≔ "i") ;;
@@ -347,28 +350,51 @@ def loadPrefix : Program :=
 def doubleBound : Program :=
   "i" ≔ "K" ;; .loop (𝟎 <ₙ "i") ("K" ≔ .succ "K" ;; "i" ≔ .pred "i")
 
+/-- The entry `h` of the list of `x` is read: it stands for an edge `e` from `x` to `y`. If an edge
+between `x` and `y` is kept already, which `seen[y] = x + 1` says, then `kept[y]` is this edge, and
+the capacity of `e` is added to its own. Otherwise `e` is kept. -/
+def mergeEntry : Program :=
+  "y" ≔ "hto"⟪.pred "h"⟫ ;;
+  "e" ≔ "hedge"⟪.pred "h"⟫ ;;
+  .cond ("seen"⟪"y"⟫ =ₙ .succ "x")
+    ("w"⟦"kept"⟪"y"⟫⟧ ≔ᵣ "w"⟪"kept"⟪"y"⟫⟫ᵣ +ᵣ "c"⟪"e"⟫ᵣ)
+    ("seen"⟦"y"⟧ ≔ .succ "x" ;;
+      "kept"⟦"y"⟧ ≔ "e" ;;
+      "w"⟦"e"⟧ ≔ᵣ "c"⟪"e"⟫ᵣ ;;
+      "eid"⟦"M"⟧ ≔ "e" ;;
+      "M" ≔ .succ "M") ;;
+  "h" ≔ "hnext"⟪.pred "h"⟫
+
+/-- The edges of the input become those of the current graph, each with its smaller end in `a` and
+its larger end in `b`. The lists of the ends `a`, and the marks of the ends `b`, are emptied. -/
+def orientEdges : Program :=
+  "M" ≔ "m" ;;
+  forLt "e" "m" (
+    "eid"⟦"e"⟧ ≔ "e" ;;
+    .cond ("u"⟪"e"⟫ <ₙ "v"⟪"e"⟫)
+      ("a"⟦"e"⟧ ≔ "u"⟪"e"⟫ ;; "b"⟦"e"⟧ ≔ "v"⟪"e"⟫)
+      ("a"⟦"e"⟧ ≔ "v"⟪"e"⟫ ;; "b"⟦"e"⟧ ≔ "u"⟪"e"⟫) ;;
+    "hhead"⟦"a"⟪"e"⟫⟧ ≔ 𝟎 ;;
+    "seen"⟦"b"⟪"e"⟫⟧ ≔ 𝟎)
+
 /-- The parallel edges of the input are merged: the current graph keeps one edge of each set `E_xy`,
-and `w` gives it the sum of the capacities. -/
-def mergeEdges : Program :=
-  loadGraph ;;
-  buildLists ;;
-  forLt "i" "n" ("seen"⟦"i"⟧ ≔ 𝟎) ;;
+and `w` gives it the sum of the capacities. The nodes are reached through the edges, so that the
+time does not depend on their number: the list of a node `x` has the edges whose smaller end is `x`,
+and it is read when the first of them comes, then emptied. -/
+def mergeParallel : Program :=
+  orientEdges ;;
+  "h" ≔ 𝟎 ;;
+  addHalfEdges "a" "b" ;;
   "M" ≔ 𝟎 ;;
-  forLt "x" "n" (
+  forLt "i" "m" (
+    "x" ≔ "a"⟪"i"⟫ ;;
     "h" ≔ "hhead"⟪"x"⟫ ;;
-    .loop (𝟎 <ₙ "h") (
-      "y" ≔ "hto"⟪.pred "h"⟫ ;;
-      "e" ≔ "hedge"⟪.pred "h"⟫ ;;
-      .cond ("x" <ₙ "y")
-        (.cond ("seen"⟪"y"⟫ =ₙ .succ "x")
-          ("w"⟦"kept"⟪"y"⟫⟧ ≔ᵣ "w"⟪"kept"⟪"y"⟫⟫ᵣ +ᵣ "c"⟪"e"⟫ᵣ)
-          ("seen"⟦"y"⟧ ≔ .succ "x" ;;
-            "kept"⟦"y"⟧ ≔ "e" ;;
-            "w"⟦"e"⟧ ≔ᵣ "c"⟪"e"⟫ᵣ ;;
-            "eid"⟦"M"⟧ ≔ "e" ;;
-            "M" ≔ .succ "M"))
-        .skip ;;
-      "h" ≔ "hnext"⟪.pred "h"⟫))
+    .loop (𝟎 <ₙ "h") mergeEntry ;;
+    "hhead"⟦"x"⟧ ≔ 𝟎)
+
+/-- The input, with its parallel edges merged, becomes the current graph. -/
+def mergeEdges : Program :=
+  loadNodes ;; mergeParallel
 
 /-- The number `T = ⌊p/n⌋ + ⌊log₂ n⌋ + 1`, for `p` the number of edges of the current graph. -/
 def threshold : Program :=
