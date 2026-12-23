@@ -1,0 +1,287 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Nagamochi and Ibaraki 1992: computing edge-connectivity in multigraphs and capacitated graphs"
+  description: >-
+    A Lean 4 formalization of Hiroshi Nagamochi and Toshihide Ibaraki, "Computing Edge-Connectivity in
+    Multigraphs and Capacitated Graphs" (SIAM J. Discrete Math. 5, 54-66, 1992).
+
+
+    The edge-connectivity of a multigraph G = (V, E) is the least number of edges whose removal disconnects
+    it. The paper computes it, with a minimum cut, without any maximum flow: a search of the graph finds an
+    edge whose ends are separated by no cut smaller than the minimum degree, the edge is contracted, and this
+    is repeated. The edge-connectivity is the least of the minimum degrees met on the way. Proved: this
+    characterization, for multigraphs and for networks with real capacities; the lower bounds that the search
+    gives for the maximum flow between the ends of each edge; and the correctness of the algorithms with
+    their running times, O(|E||V|) and O(|E| + k|V|^2), k the edge-connectivity, for a multigraph, and
+    O(|E| + p|V| + |V|^2 log |V|), p the number of adjacent pairs of nodes, for a network.
+
+
+    The running times are theorems about programs of a random-access machine with unit costs, which the
+    formalization defines. The results from the literature that the proofs use are proved too: the sparse
+    subgraphs of Nagamochi and Ibaraki, the max-flow min-cut theorem, and a priority queue with the amortized
+    bounds of Fibonacci heaps. One lemma, false for a graph without edges, is proved for the other graphs.
+  authors:
+    - "The-Anh Vu-Le"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "The-Anh Vu-Le"
+
+classification:
+  arxiv: ["cs.DS", "math.CO"]
+  msc2020: ["05C85", "05C40", "05C21", "68R10", "68W40"]
+
+sources:
+  - title: "Computing Edge-Connectivity in Multigraphs and Capacitated Graphs"
+    authors:
+      - "Hiroshi Nagamochi"
+      - "Toshihide Ibaraki"
+    id: "doi:10.1137/0405004"
+    type: "article"
+    location: "SIAM Journal on Discrete Mathematics 5 (1), 54-66 (1992)"
+    relationship: "formalizes"
+    author_endorsement: "not-contacted"
+  - title: "A linear-time algorithm for finding a sparse k-connected spanning subgraph of a k-connected graph"
+    authors:
+      - "Hiroshi Nagamochi"
+      - "Toshihide Ibaraki"
+    id: "doi:10.1007/BF01758778"
+    type: "article"
+    location: "Algorithmica 7, 583-596 (1992)"
+    relationship: "background"
+    note: >-
+      The partition of the edges into maximal spanning forests, its computation by one search in linear time,
+      and the local edge-connectivity of its unions. Proved by the source's arguments, except for the bound on
+      the ends of an edge, proved by an induction on the scanned nodes.
+  - title: "Maximal flow through a network"
+    authors:
+      - "L. R. Ford"
+      - "D. R. Fulkerson"
+    id: "doi:10.4153/CJM-1956-045-5"
+    type: "article"
+    location: "Canadian Journal of Mathematics 8, 399-404 (1956)"
+    relationship: "background"
+    note: >-
+      The max-flow min-cut theorem, for undirected networks with real capacities, derived from the theorem of
+      CSLib Frontier. The article was not consulted.
+  - title: "Fibonacci heaps and their uses in improved network optimization algorithms"
+    authors:
+      - "Michael L. Fredman"
+      - "Robert Endre Tarjan"
+    id: "doi:10.1145/28869.28874"
+    type: "article"
+    location: "Journal of the ACM 34 (3), 596-615 (1987)"
+    relationship: "background"
+    note: >-
+      The amortized times of a priority queue: constant for INSERT, FINDMAX and INCREASE, logarithmic for
+      DELETEMAX. Proved for another data structure, the hollow heap. The article was not consulted.
+  - title: "Hollow heaps"
+    authors:
+      - "Thomas Dueholm Hansen"
+      - "Haim Kaplan"
+      - "Robert E. Tarjan"
+      - "Uri Zwick"
+    id: "doi:10.1145/3093240"
+    type: "article"
+    location: "ACM Transactions on Algorithms 13 (3), article 42 (2017)"
+    relationship: "background"
+    note: >-
+      The data structure of the formalization's priority queue, with a variant of the article's analysis.
+
+related_formalizations:
+  - id: "https://github.com/cslib-community/cslib-frontier"
+    relationship: "builds-on"
+    note: >-
+      Lean 4 (since October 2026). Its max-flow min-cut theorem is used here. It also has the lemma on the last
+      two nodes of the search, for weights in the natural numbers, the algorithm of Stoer and Wagner in time
+      O(n^3) on a word RAM, the algorithm of Queyranne, and Fibonacci heaps as word-RAM programs, with
+      Dijkstra's algorithm on them; these are not used.
+  - id: "https://github.com/google-deepmind/formal-papers"
+    relationship: "independent"
+    note: >-
+      Lean 4 (December 2026), PaperLib/Combinatorics/Network/GlobalMinCut.lean: the orders of the search, the
+      lemma on its last two nodes and the recursion by contraction, for weights in an ordered monoid, without
+      running times. Not used.
+  - id: "https://github.com/google-deepmind/formal-papers-2026"
+    relationship: "independent"
+    note: >-
+      Lean 4 (December 2026), arxiv/2608.03643, after Clay and Jordan: for simple graphs, the orders of the
+      search, the partition into maximal spanning forests and the certificates for k-edge-connectivity, without
+      running times. Not used.
+  - id: "https://github.com/igholami/mincut-lean"
+    relationship: "independent"
+    note: >-
+      Lean 4 (December 2026): the orders of the search and sparse certificates for real capacities, programs on
+      a word RAM with real registers for the order, in time O(n^2 + nm), and for Matula's 3-approximation, in
+      time O(n^3 + n^2 m), and the correctness of a randomized exact algorithm. Not used.
+  - id: "https://github.com/leanprover-community/mathlib4"
+    relationship: "builds-on"
+    note: >-
+      Mathlib has the multigraphs with named edges and their edge cuts.
+
+status:
+  scope: >-
+    Every mathematical claim that the paper makes itself is stated and proved: the facts on cuts of Section 2, the procedure
+    FOREST with Lemmas 3.1 to 3.3, Lemmas 4.1 and 4.2, the procedure TESTEC with Theorem 4.1 and Corollary
+    4.1, the procedure CAPFOREST with Lemmas 5.1 to 5.3, the procedure MINCUT with Theorem 5.1 and Corollary
+    5.1, Lemma A of the Appendix, the test of k-edge-connectivity announced in Section 1, and the three
+    figures. The running times are proved for programs of a random-access machine with unit costs. Lemma 5.1
+    (1), false for a graph without edges, is proved for the graphs with an edge. The results from the
+    literature that the proofs use are proved, with no assumption. Not formalized, since no proof uses them:
+    the time bounds of earlier algorithms, quoted for comparison, and the announcement of an algorithm that
+    counts the minimum cuts.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: []
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["claude-opus-5-6"]
+      framework: "Claude Code 2.1.354, in the VS Code extension"
+      tool_setup: >-
+        The formalize-math-paper skill, version 4.8.2
+        (https://github.com/vltanh/formalize-math-paper): a main session that wrote the inventory, the
+        definitions, the statements, some of the proofs and the documents, and sub-agents (17 in all, at
+        most 7 at once): provers for the graph theory, the programs and the priority queue, independent
+        reviewers of the statements, of the proofs and programs, of the findings and of the account of the
+        literature, and a search of the literature.
+      cost:
+        wall_time: "1.5 h elapsed; 2.9 h of sub-agent work"
+        spend_usd: "not tracked"
+        hardware: "local machine"
+      prompting_notes: >-
+        The maintainer asked for the formalization of the paper with the formalize-math-paper skill. Its
+        rules and the conventions of the collection settled the other choices.
+  spend_usd: "not tracked"
+  notes: >-
+    The maintainer chose the paper; Claude Code, with Claude Opus 5.6, wrote the formalization and the
+    documents, with independent agent reviews of the statements, the proofs, the programs, the findings and
+    the literature. No person has reviewed the proofs. See docs/Nagamochi1992/CREDITS.md in the repository at
+    the submitted commit.
+
+fidelity:
+  divergences: >-
+    Readings. Graphs are Mathlib's multigraphs with named edges, finite, without self-loops and with at least
+    two nodes, not supposed connected. The procedures are inductive definitions of their runs, with the
+    choices that the paper leaves open. A bound O(f) says that one program and one constant work for every
+    input, on a random-access machine that adds or subtracts one from a natural number, copies, adds and
+    compares real numbers, and addresses arrays, each at unit cost. The logarithm is the integer part of the
+    binary logarithm. Where the paper's bound is 0 for a graph without edges, f + 1 stands for f (E4). The
+    other readings are in docs/Nagamochi1992/REPORT.md, Section 6.
+
+
+    Statements. Lemma 5.1 (1) supposes that the graph has an edge (E9): the printed statement is false
+    otherwise. Lemma 3.3 (2) supposes a minimum degree of at least one, since the set it speaks of is not
+    defined for zero (E1). In Theorems 4.1 and 5.1 the result and its time are proved for every graph, and
+    that the result is a conclusion of TESTEC or MINCUT for a connected one, since on a disconnected graph the
+    procedures can meet a graph without an edge to contract (E3). In (5.6) the parallel edges are taken in the
+    same order in both networks (E10), and (A.3) is strict on the left (E12).
+
+
+    Proofs. The proofs make the paper's arguments, and repair a step where the paper has a gap: the minimum
+    cut of Corollary 4.1 (1) comes from the subgraph with k + 1 forests, since a minimum cut of the one with
+    k forests need not be a cut of the graph when the edge-connectivity is k (E5); a set of nodes replaces
+    the two components of the subgraph without the cut (E6); a test of connectedness precedes the others in
+    Corollaries 4.1 (2) and 5.1 (E7); a graph with fewer than |V| - 1 edges is recognized first in Theorem
+    4.1, and the loop stops at a graph with minimum degree zero (E3, E4); any edge serves in Lemma 5.1 (1)
+    when the last node is isolated (E9); that the sets of the Appendix are not empty uses the choice of the
+    scanned node besides connectedness (E11). The paper gives no argument for (2.1), (2.2), Lemmas 5.2 and
+    5.3, the test of Section 1 and some remarks; the proofs of these are the formalization's. The table is
+    in docs/Nagamochi1992/REPORT.md, Section 7.
+
+
+    Cited results. The bounds of Fibonacci heaps are proved for hollow heaps, and the max-flow min-cut theorem
+    comes from CSLib Frontier. The report, Section 2, names the argument of each.
+
+review:
+  status: "agent-reviewed"
+  reviewers:
+    - "Claude Opus 5.6 sub-agent: the statements of the library and of the Challenge, against the scan of the paper"
+    - "Claude Opus 5.6 sub-agent: the proofs of the graph theory, against the paper's arguments in the scan and those of the cited article"
+    - "Claude Opus 5.6 sub-agent: the machine, the programs, their running times and the priority queue, against the scan and the sources, with an interpreter of its own"
+    - "Claude Opus 5.6 sub-agent: the findings, readings and departures of the report, and the README, against the scan and the Lean code"
+    - "Claude Opus 5.6 sub-agent: the account of the literature and of the other formalizations, against the sources"
+  notes: >-
+    Independent agents checked the statements against the scan of the paper, compared the proofs and the
+    programs with the paper's arguments, and checked the findings of the report and its account of the
+    literature. No person has reviewed the work.
+
+alignment:
+  namespace: "Nagamochi1992Challenge"
+  statements:
+    - source: "(2.1), p. 55"
+      lean: "Nagamochi1992Challenge.equation2_1"
+      module: "Nagamochi1992.Challenge"
+      status: "proved"
+      note: "G is k-edge-connected exactly when every proper nonempty set of nodes is left by at least k edges"
+    - source: "The max-flow min-cut theorem, used on pp. 60 and 62"
+      lean: "Nagamochi1992Challenge.maxFlow_eq_minCut"
+      module: "Nagamochi1992.Challenge"
+      status: "proved"
+      note: "ties the definition of the maximum flow value to the least capacity of a set of edges that separates two nodes"
+    - source: "The formalization's model of running times"
+      lean: "Nagamochi1992Challenge.runs_unique"
+      module: "Nagamochi1992.Challenge"
+      status: "proved"
+      note: "the machine is deterministic: the final memory and the number of steps are determined by the start"
+    - source: "Section 4, p. 57"
+      lean: "Nagamochi1992Challenge.exists_isContractionSequence"
+      module: "Nagamochi1992.Challenge"
+      status: "proved"
+      note: "the sequence of contractions of Lemma 4.2 exists for a connected graph (E3)"
+    - source: "Lemma 4.2, p. 58"
+      lean: "Nagamochi1992Challenge.lemma4_2"
+      module: "Nagamochi1992.Challenge"
+      status: "proved"
+      note: "the edge-connectivity is the least of the minimum degrees along the sequence"
+    - source: "Theorem 4.1, p. 59"
+      lean: "Nagamochi1992Challenge.theorem4_1"
+      module: "Nagamochi1992.Challenge"
+      status: "proved"
+      note: "TESTEC finds the edge-connectivity and a minimum cut in time O(|E||V|)"
+    - source: "Corollary 4.1 (1), p. 59"
+      lean: "Nagamochi1992Challenge.corollary4_1_1"
+      module: "Nagamochi1992.Challenge"
+      status: "proved"
+      note: "the test of edge-connectivity at least k, with a minimum cut if it is at most k, in time O(|E| + k|V|^2)"
+    - source: "Corollary 4.1 (2), p. 59"
+      lean: "Nagamochi1992Challenge.corollary4_1_2"
+      module: "Nagamochi1992.Challenge"
+      status: "proved"
+      note: "the edge-connectivity k and a minimum cut in time O(|E| + k|V|^2)"
+    - source: "Lemma 5.1 (1), p. 62"
+      lean: "Nagamochi1992Challenge.lemma5_1_1"
+      module: "Nagamochi1992.Challenge"
+      status: "proved, corrected"
+      note: "some edge e has q(e) at least the minimum capacity degree; a graph without edges is excluded (E9)"
+    - source: "Lemma 5.1 (2), p. 62"
+      lean: "Nagamochi1992Challenge.lemma5_1_2"
+      module: "Nagamochi1992.Challenge"
+      status: "proved"
+      note: "the maximum flow between the ends of e is at least q(e)"
+    - source: "Section 5, p. 63"
+      lean: "Nagamochi1992Challenge.exists_isNetworkContractionSequence"
+      module: "Nagamochi1992.Challenge"
+      status: "proved"
+      note: "the sequence of contractions of Lemma 5.3 exists for a connected network (E3)"
+    - source: "Lemma 5.3, p. 63"
+      lean: "Nagamochi1992Challenge.lemma5_3"
+      module: "Nagamochi1992.Challenge"
+      status: "proved"
+      note: "the minimum cut capacity is the least of the minimum capacity degrees along the sequence"
+    - source: "Theorem 5.1, p. 64"
+      lean: "Nagamochi1992Challenge.theorem5_1"
+      module: "Nagamochi1992.Challenge"
+      status: "proved"
+      note: "MINCUT finds a minimum capacity cut and its value in time O(|E| + p|V| + |V|^2 log |V|)"
+    - source: "Corollary 5.1, p. 64"
+      lean: "Nagamochi1992Challenge.corollary5_1"
+      module: "Nagamochi1992.Challenge"
+      status: "proved"
+      note: "the edge-connectivity k in time O(|E| + min {k|V|^2, p|V| + |V|^2 log |V|})"
+
+acknowledgements: >-
+  Mathlib (multigraphs, finite sums, real numbers). CSLib Frontier, for the max-flow min-cut theorem. The
+  libraries of the collection, NetworkScience and NetSciGraphTheory.

@@ -13,11 +13,11 @@ permissions:
 
 jobs:
   palomar-preflight:
-    uses: PalomarRegistry/PalomarSubmission/.github/workflows/submission.yml@4c7792e7e9c6f18ecca39492492cdfa99bc32215
+    uses: PalomarRegistry/PalomarSubmission/.github/workflows/submission.yml@da3848c7ad9afbcc0b500209447885d2578bd38a
     with:
       repository: ${{ github.repository }}
       commit: ${{ github.sha }}
-      pipeline_commit: 4c7792e7e9c6f18ecca39492492cdfa99bc32215
+      pipeline_commit: da3848c7ad9afbcc0b500209447885d2578bd38a
       request_id: nagamochi92p
       mode: full
       execution_profile: palomar-standard-v1
