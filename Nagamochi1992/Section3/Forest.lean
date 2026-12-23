@@ -32,6 +32,30 @@ theorem lemma3_2_partition (hG : IsMultigraph G) {l : List α} {E : ℕ → Set 
   obtain ⟨q, hq, rfl⟩ := h.exists_labelSet hG
   exact ⟨isForestPartition_labelSet hG hq, ncard_labelSet_le hG hq⟩
 
+/-- The comment in line 6 of FOREST and of CAPFOREST, for the state of a scan. -/
+theorem IsRunState.unscanned {K : Type*} [AddCommMonoid K] [LE K] {w : β → K}
+    {l : List α} {s : ScanState α β K} (h : IsRunState G w l s) {x y : α} {e : β} (hx : x ∉ s.nodes)
+    (he : e ∉ s.edges) (hxy : G.IsLink e x y) :
+    y ∉ s.nodes ∧ ∀ e', G.IsLink e' x y → e' ∉ s.edges := by
+  have hyl : y ∉ l := fun hy => he ((h.mem_edges e).2 ⟨y, hy, x, hxy.symm⟩)
+  exact ⟨fun hy => hyl ((h.mem_nodes y).1 hy),
+    fun e' he' => h.notMem_edges he' (fun hx' => hx ((h.mem_nodes x).2 hx')) hyl⟩
+
+/-- **FOREST, line 6** (`sec3:line-6`). When FOREST scans a node `x`, each node `y` adjacent to `x`
+by an unscanned edge is unscanned, and so is every edge in `E_xy`. -/
+theorem forest_line6 (hG : IsMultigraph G) {l : List α} {s : ForestState α β}
+    (h : ForestRun G l s) {x y : α} {e : β} (hx : x ∉ s.nodes) (he : e ∉ s.edges)
+    (hxy : G.IsLink e x y) : y ∉ s.nodes ∧ ∀ e', G.IsLink e' x y → e' ∉ s.edges := by
+  obtain ⟨t, ht, rfl⟩ := forestRun_iff.1 h
+  exact ((ht.mono fun _ _ _ => IsGroupedOrder.isEdgeOrder).isRunState hG).unscanned hx he hxy
+
+/-- **CAPFOREST, line 6** (`sec5:line-6`). The same comment in CAPFOREST. -/
+theorem capforest_line6 (hG : IsMultigraph G) {c : β → ℝ} {l : List α} {s : CapforestState α β}
+    (h : CapforestRun G c l s) {x y : α} {e : β} (hx : x ∉ s.nodes) (he : e ∉ s.edges)
+    (hxy : G.IsLink e x y) : y ∉ s.nodes ∧ ∀ e', G.IsLink e' x y → e' ∉ s.edges := by
+  obtain ⟨t, ht, rfl⟩ := capforestRun_iff.1 h
+  exact ((ht.mono fun _ _ _ => IsGroupedOrder.isEdgeOrder).isRunState hG).unscanned hx he hxy
+
 /-- The runs of FOREST as described in [8], which "has no rule as to how to select an edge among all
 unscanned edges incident to `x`": `o` lists these edges, each once and each with its other end, in
 any order. -/

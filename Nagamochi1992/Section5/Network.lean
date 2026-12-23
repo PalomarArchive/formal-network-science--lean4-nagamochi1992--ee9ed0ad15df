@@ -12,7 +12,7 @@ import Mathlib.Analysis.SpecificLimits.Normed
 
 namespace Nagamochi1992
 
-open Graph
+open Graph External.MaxFlowMinCut
 
 variable {α β : Type*} {G : Graph α β} {c : β → ℝ}
 
@@ -108,7 +108,7 @@ theorem maxFlow_eq_localMinCut (hN : IsNetwork G c) {x y : α} (hx : x ∈ V(G))
   obtain ⟨⟨⟨F, ⟨hFE, hF⟩, hFc⟩, -⟩, ⟨X, hXV, hxX, hyX, hX⟩, hmin⟩ := isLeast_localMinCut hN hx hxy
   obtain ⟨f, hf, Y, hYV, hxY, hyY, hfY⟩ := exists_isFlow_outflow_eq_capacity hN hx hy hxy
   have hle : ∀ f', IsFlow G c x y f' → outflow G f' x ≤ localMinCut G c x y := fun f' hf' =>
-    (hf'.outflow_le_capacity hN.toIsMultigraph hXV hxX hyX).trans_eq hX
+    (outflow_le_capacity hN.toIsMultigraph hf' hXV hxX hyX).trans_eq hX
   have hval : outflow G f x = localMinCut G c x y :=
     le_antisymm (hle f hf) (hfY ▸ hmin ⟨Y, hYV, hxY, hyY, rfl⟩)
   have hmax : maxFlow G c x y = localMinCut G c x y := by

@@ -33,6 +33,30 @@ theorem position_unique_of_mem_backEdges {l p s p' s' : List α} {y y' : α} {e 
   obtain ⟨hp, hs⟩ := eq_and_eq_of_append_cons hl h h'
   exact ⟨hp, rfl, hs⟩
 
+/-- **Appendix** (`app:union`). `E⁻(x_2) ∪ E⁻(x_3) ∪ ⋯ ∪ E⁻(x_{|V|}) = E`. -/
+theorem iUnion_backEdges (hG : IsMultigraph G) {l : List α} {q : β → ℝ} (h : Capforest G c l q) :
+    {e | ∃ p y s, l = p ++ y :: s ∧ p ≠ [] ∧ e ∈ backEdges G p y} = E(G) := by
+  have hq := ((capforest_iff_isScan hG c l q).1 h).1
+  ext e
+  constructor
+  · rintro ⟨p, y, -, -, -, he⟩
+    exact backEdges_subset p y he
+  · intro he
+    obtain ⟨p, x, s, y, hl, hy, hxy⟩ := hq.exists_isLink hG he
+    obtain ⟨s₁, s₂, rfl⟩ := List.append_of_mem hy
+    exact ⟨p ++ x :: s₁, y, s₂, by simp [hl], by simp, x, by simp, hxy⟩
+
+/-- **Appendix** (`app:nonempty`). `|E⁻(x_i)| ≥ 1` for `i = 2, …, |V|`, by the connectedness
+of `G`. -/
+theorem one_le_ncard_backEdges (hN : IsNetwork G c) (hc : Connected G) {l : List α} {q : β → ℝ}
+    (h : Capforest G c l q) {p s : List α} {x : α} (hl : l = p ++ x :: s) (hp : p ≠ []) :
+    1 ≤ (backEdges G p x).ncard := by
+  have hG := hN.toIsMultigraph
+  have hq := ((capforest_iff_isScan hG c l q).1 h).1
+  have hpos := (hq.connected_iff hG hN.capacity_pos).1 hc p x s hl hp
+  obtain ⟨z, hz, e, he⟩ := (backWeight_pos_iff hG hN.capacity_pos).1 hpos
+  exact (Set.ncard_pos (hG.finite_backEdges p x)).2 ⟨e, z, hz, he⟩
+
 /-- **(A.3)** (`eq:A.3`), the rational capacities of the proof of Lemma A:
 `c(e) + θ(|V| - i)/|E⁻(x_i)| < c'(e) < c(e) + θ(|V| - i + 1)/|E⁻(x_i)|` for each `e ∈ E⁻(x_i)`.
 Departure from the paper: the paper allows equality on the left, and then `c'(e) = c(e)` is possible

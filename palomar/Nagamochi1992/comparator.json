@@ -1,0 +1,27 @@
+{
+  "challenge_module": "Nagamochi1992.Challenge",
+  "solution_module": "Nagamochi1992.Solution",
+  "theorem_names": [
+    "Nagamochi1992Challenge.equation2_1",
+    "Nagamochi1992Challenge.maxFlow_eq_minCut",
+    "Nagamochi1992Challenge.runs_unique",
+    "Nagamochi1992Challenge.exists_isContractionSequence",
+    "Nagamochi1992Challenge.lemma4_2",
+    "Nagamochi1992Challenge.theorem4_1",
+    "Nagamochi1992Challenge.corollary4_1_1",
+    "Nagamochi1992Challenge.corollary4_1_2",
+    "Nagamochi1992Challenge.lemma5_1_1",
+    "Nagamochi1992Challenge.lemma5_1_2",
+    "Nagamochi1992Challenge.exists_isNetworkContractionSequence",
+    "Nagamochi1992Challenge.lemma5_3",
+    "Nagamochi1992Challenge.theorem5_1",
+    "Nagamochi1992Challenge.corollary5_1"
+  ],
+  "definition_names": [],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}

@@ -1,0 +1,97 @@
+# label	environment	proved	cited statements
+# Nagamochi and Ibaraki 1992 has no TeX source here: the labels are the formalization's, one per
+# claim, named after the paper's number (lem:4.1.2 for part (2) of Lemma 4.1) or, for a claim without
+# one, after its place (sec3) and content. A claim that the paper states without an argument
+# ("clearly", "it is not difficult to see"), or takes from another work, has proved = 0. The results of
+# other works that the proofs cite have rows of their own, marked "cited".
+#
+# 1. Introduction (p. 54)
+sec1:sparse	cited	0
+sec1:sparse.time	cited	0
+sec1:few-edges	claim	0
+sec1:pairs	claim	0
+sec1:test	claim	0
+# 2. Some definitions (p. 55)
+sec2:cut	claim	0
+eq:2.1	equation	0
+sec2:lambda	claim	0
+sec2:minimum-cut	claim	0
+eq:2.2	equation	0
+eq:2.3	equation	0
+fig:1	figure	0
+# 3. Finding a k-edge-connected spanning subgraph (pp. 56-57)
+lem:3.1	cited	0
+sec3:line-6	claim	0
+sec3:selection	claim	0
+sec3:prepare	claim	0
+lem:3.2	cited	0
+lem:3.2.time	cited	0
+fig:2	figure	0
+lem:3.3.1	lemma	1	lem:3.1,lem:3.2
+lem:3.3.last	cited	0
+lem:3.3.2	lemma	1	lem:3.3.last
+lem:3.3.3	cited	0
+# 4. Determining edge-connectivity (pp. 57-60)
+sec4:two-nodes	claim	0
+lem:4.1.1	lemma	1
+lem:4.1.2	lemma	1	lem:4.1.1
+lem:4.1.3	lemma	1	lem:4.1.2
+eq:4.2	equation	1	lem:4.1.2
+eq:4.3	equation	0
+eq:4.4	equation	1	eq:4.2,eq:4.3
+eq:4.5	equation	1	sec4:two-nodes
+eq:4.6	equation	1	lem:3.3.2,lem:3.3.3
+eq:4.7	equation	1	eq:4.5,eq:4.6,lem:4.1.3
+lem:4.2	lemma	1	eq:4.4,eq:4.7
+sec4:minimum-cut	claim	1	lem:4.2,lem:4.1.1
+sec4:testec	claim	1	lem:4.2,sec4:minimum-cut
+sec4:last-node	claim	1	lem:3.3.last
+sec4:example	example	0
+sec4:example.result	example	0
+fig:3	figure	0
+fig:3.forest	figure	0
+fig:3.degree	figure	0
+fig:3.cut	figure	0
+thm:4.1.iterations	claim	0
+thm:4.1	theorem	1	sec4:testec,thm:4.1.iterations,lem:3.2.time
+cor:4.1.1.reduction	claim	1	lem:3.3.1
+eq:4.8	equation	1
+cor:4.1.1.cut	claim	1	cor:4.1.1.reduction,lem:3.1,eq:4.8
+cor:4.1.1	corollary	1	cor:4.1.1.reduction,cor:4.1.1.cut,lem:3.2.time,thm:4.1
+cor:4.1.2	corollary	1	cor:4.1.1
+# 5. Capacitated networks (pp. 60-64)
+sec5:max-flow-min-cut	cited	0
+sec5:minimum-cut	claim	0
+sec5:minimum-flow	claim	1	sec5:max-flow-min-cut,sec5:minimum-cut
+sec5:integer	claim	0
+sec5:integer.time	claim	1	thm:4.1,sec5:integer
+sec5:not-polynomial	claim	0
+sec5:line-6	claim	0
+# The three rows "heap" are [3, Theorem 1].
+heap:insert	cited	0
+heap:increase	cited	0
+heap:delete-max	cited	0
+sec5:capforest.time	claim	1	heap:insert,heap:increase,heap:delete-max
+sec5:partition	claim	0
+lem:5.1.last	claim	1
+lem:5.1.1	lemma	1	lem:5.1.last
+lem:5.1.2.scaling	claim	1
+lem:5.1.2.flow	claim	0
+eq:5.6	equation	0
+lem:5.1.2	lemma	1	lem:3.3.3,sec5:partition,lem:5.1.2.scaling,lem:5.1.2.flow,sec5:max-flow-min-cut,lem:A,eq:5.6
+# Lemmas 5.2 and 5.3 "can also be directly extended" from Lemmas 4.1 (2), 4.1 (3) and 4.2: their
+# proofs are those of Section 4, with capacities in place of numbers of edges.
+lem:5.2.1	lemma	1
+lem:5.2.2	lemma	1	lem:5.2.1
+lem:5.3	lemma	1	lem:5.2.1,lem:5.2.2
+sec5:mincut	claim	1	lem:5.1.2,lem:5.3
+sec5:merge	claim	0
+sec5:merge.time	claim	0
+thm:5.1	theorem	1	sec5:merge,sec5:merge.time,sec5:capforest.time,sec5:mincut
+cor:5.1	corollary	1	cor:4.1.1,thm:5.1
+# Appendix (p. 65). (A.3) is the choice of c', a definition here.
+app:union	claim	0
+app:nonempty	claim	0
+eq:A.4	equation	1
+eq:A.5	equation	1
+lem:A	lemma	1	eq:A.4,eq:A.5

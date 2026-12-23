@@ -1,0 +1,24 @@
+name: Palomar preflight (Nagamochi1992)
+
+# Runs Palomar's complete mechanical verification of the submission of Nagamochi and Ibaraki 1992 on this commit,
+# as the registry does after a submission, and publishes its report as an artifact. The verifier
+# fetches the repository anonymously, so the repository must be public. A run can take hours, so it
+# only runs on demand. `options` names the paper's Comparator configuration and metadata, in
+# palomar/Nagamochi1992/. `uses` and `pipeline_commit` pin the same PalomarSubmission commit.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  palomar-preflight:
+    uses: PalomarRegistry/PalomarSubmission/.github/workflows/submission.yml@4c7792e7e9c6f18ecca39492492cdfa99bc32215
+    with:
+      repository: ${{ github.repository }}
+      commit: ${{ github.sha }}
+      pipeline_commit: 4c7792e7e9c6f18ecca39492492cdfa99bc32215
+      request_id: nagamochi92p
+      mode: full
+      execution_profile: palomar-standard-v1
+      options: '{"comparator_config_path":"palomar/Nagamochi1992/comparator.json","formalization_metadata_path":"palomar/Nagamochi1992/formalization.yaml","authorization_relationship":"I am a responsible author or maintainer"}'

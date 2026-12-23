@@ -165,9 +165,11 @@ private theorem capacity_edgeCut_eq_sum [DecidableEq α] (hG : IsMultigraph G) {
   rw [← hS, ← Finset.coe_sdiff, finsum_mem_coe_finset]
   rfl
 
+namespace External.MaxFlowMinCut
+
 /-- The easy half of the theorem, by adding up the conservation of the flow over the nodes of `X`:
 the value of a flow from `x` to `y` is at most the capacity of `E(X)` when `x ∈ X` and `y ∉ X`. -/
-theorem IsFlow.outflow_le_capacity (hG : IsMultigraph G) {f : β → α → α → ℝ}
+theorem outflow_le_capacity (hG : IsMultigraph G) {f : β → α → α → ℝ}
     (hf : IsFlow G c x y f) (hX : X ⊆ V(G)) (hx : x ∈ X) (hy : y ∉ X) :
     outflow G f x ≤ capacity c (G.edgeCut X) := by
   classical
@@ -238,5 +240,7 @@ theorem exists_isFlow_outflow_eq_capacity (hN : IsNetwork G c) (hx : x ∈ V(G))
     rw [hout w hw, hcons w hw hwx hwy]
   · rw [← hS]; exact_mod_cast hXS
   · rw [hout x hx, hval, capacity_edgeCut_eq_sum hG hS hXS]
+
+end External.MaxFlowMinCut
 
 end Nagamochi1992

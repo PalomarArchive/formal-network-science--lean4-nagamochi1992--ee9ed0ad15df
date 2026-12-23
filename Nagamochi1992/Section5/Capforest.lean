@@ -215,7 +215,8 @@ theorem IsFlow.mul {x y : α} {f : β → α → α → ℝ} (h : IsFlow G c x y
   le_capacity e u v he := mul_le_mul_of_nonneg_left (h.le_capacity e u v he) hM
   conservation w hw hx hy := by rw [outflow_mul, h.conservation w hw hx hy, mul_zero]
 
-/-- `f(x, y; Ñ) = M f(x, y; N)` when the capacities of `Ñ` are those of `N` multiplied by `M`. -/
+/-- **Proof of Lemma 5.1 (2)** (`lem:5.1.2.flow`). `f(x, y; Ñ) = M f(x, y; N)` for the network `Ñ`
+with the capacities `c̃(e) = M c(e)`. -/
 theorem maxFlow_mul (G : Graph α β) (c : β → ℝ) (x y : α) {M : ℝ} (hM : 0 < M) :
     maxFlow G (fun e => M * c e) x y = M * maxFlow G c x y := by
   rw [maxFlow, maxFlow, ← smul_eq_mul, ← Real.sSup_smul_of_nonneg hM.le]
@@ -263,6 +264,14 @@ theorem exists_common_denominator (hG : IsMultigraph G) {c : β → ℚ} (hc : �
   choose c' hc' using this
   exact ⟨c', fun e he => by exact_mod_cast hc' e he⟩
 
+/-- **Proof of Lemma 5.1 (2)** (`lem:5.1.2.scaling`). CAPFOREST can scan the nodes of the network with
+the capacities `c̃(e) = M c(e)` in the previous order, and then `q̃(e) = M q(e)`. -/
+theorem capforest_mul (hG : IsMultigraph G) {M : ℝ} (hM : 0 < M) {l : List α} {q : β → ℝ}
+    (h : Capforest G c l q) : Capforest G (fun e => M * c e) l (fun e => M * q e) := by
+  obtain ⟨hq, hq0⟩ := (capforest_iff_isScan hG _ l q).1 h
+  exact (capforest_iff_isScan hG _ l _).2 ⟨hq.map hG (AddMonoidHom.mulLeft M) fun a b hab =>
+    mul_le_mul_of_nonneg_left hab hM.le, fun e he => by rw [hq0 e he, mul_zero]⟩
+
 /-- **Lemma 5.1 (2)** for a rational vector `c`: CAPFOREST scans the nodes of `Ñ = (G, c̃)`, where
 `c̃(e) = M c(e)` for a common denominator `M`, in the same order, with the labels
 `q̃(e) = M q(e)`. -/
@@ -271,11 +280,10 @@ theorem lemma5_1_2_rat (hG : IsMultigraph G) {c : β → ℚ} (hc : ∀ e ∈ E(
     q e ≤ maxFlow G (fun e => c e) u v := by
   obtain ⟨M, hM, c', hc'⟩ := exists_common_denominator hG hc
   have hM' : (0 : ℝ) < M := Nat.cast_pos.2 hM
-  obtain ⟨hq, hq0⟩ := (capforest_iff_isScan hG _ l q).1 h
   have hscan : Capforest G (fun e => (c' e : ℝ)) l (fun e => M * q e) := by
-    refine (capforest_iff_isScan hG _ l _).2 ⟨?_, fun e he => by rw [hq0 e he, mul_zero]⟩
-    exact (hq.map hG (AddMonoidHom.mulLeft (M : ℝ)) fun a b hab =>
-      mul_le_mul_of_nonneg_left hab hM'.le).congr (fun e he => (hc' e he).symm) fun _ _ => rfl
+    obtain ⟨hq, hq0⟩ := (capforest_iff_isScan hG _ l _).1 (capforest_mul hG hM' h)
+    exact (capforest_iff_isScan hG _ l _).2
+      ⟨hq.congr (fun e he => (hc' e he).symm) fun _ _ => rfl, hq0⟩
   have hpos : ∀ e ∈ E(G), 0 < c' e := fun e he => by
     have : (0 : ℝ) < c' e := by
       rw [hc' e he]
