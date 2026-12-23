@@ -2,7 +2,7 @@
 
 The results of other works that the proofs of the paper use. One directory per source,
 `Nagamochi1992/External/<Source>/`, with modules `Nagamochi1992.External.<Source>.…`, declarations in
-the namespace `External.<Source>`, and a `README.md` that gives the source, the statement, the argument
+the namespace `External.<Source>`, and a [`README.md`](README.md) that gives the source, the statement, the argument
 that proves it, and how the paper uses it. Each result is stated in its source's terms and proved.
 
 | Directory | Result | Where the paper uses it |

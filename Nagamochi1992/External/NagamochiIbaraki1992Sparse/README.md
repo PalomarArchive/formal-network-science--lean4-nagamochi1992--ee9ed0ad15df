@@ -22,5 +22,5 @@ as the source does; a node whose label grows gets a second entry, where the sour
 
 [`Forests.lean`](Forests.lean) has the definitions (cycles, maximal spanning forests, the partition) and
 Lemma 2.1. [`Labels.lean`](Labels.lean) has the properties of the sets that FOREST returns, for the
-labels of a scan, `IsScan` of [`Section3/Scan.lean`](../../Section3/Scan.lean), which takes the edges of
+labels of a scan, [`IsScan`](../../Section3/Scan.lean#L34) of [`Section3/Scan.lean`](../../Section3/Scan.lean), which takes the edges of
 the scanned node in any order, as the source does.

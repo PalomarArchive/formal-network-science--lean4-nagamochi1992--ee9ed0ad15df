@@ -29,7 +29,12 @@ theorem card_bounds (hG : IsMultigraph G) (h : ¬ E(G).ncard + 1 < V(G).ncard) :
 
 /-! ### Theorem 4.1 -/
 
-/-- `computeConnectivity` computes `λ(G)` and a minimum cut in time `O(|E||V| + 1)`. -/
+/-- `computeConnectivity` computes `λ(G)` and a minimum cut in time `O(|E||V| + 1)`.
+
+Departure from the paper: the paper runs TESTEC on every graph. The program first tests
+`|E| < |V| - 1`, which only a disconnected graph satisfies, since for a graph without edges the bound
+leaves no time to look at the nodes. Its loop stops at a graph with minimum degree `0`, in which
+there is no edge to choose for the contraction. -/
 theorem computeConnectivity_spec : ∃ C : ℕ, ∀ (s : Memory) (G : Graph ℕ ℕ), IsMultigraph G →
     s.HoldsGraph G → Within computeConnectivity s (C * (E(G).ncard * V(G).ncard + 1)) fun s' =>
       s'.nat "k" = edgeConnectivity G ∧ IsMinimumCut G (s'.markedEdges G) ∧
